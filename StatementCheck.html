@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>StatementCheck · Statement review</title>
+<style>
+:root{--ink:#143833;--accent:#0b6b5c;--pale:#e0f3ef;--icon:#a7edbf;--line:#dce2e8;--muted:#516176}
+*{box-sizing:border-box}
+body{margin:0;background:#f5f7fa;color:var(--ink);font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header{background:var(--ink);color:white}header>div,main{width:min(94%,1190px);margin:auto}
+header>div{min-height:64px}strong.logo{display:flex;align-items:center;gap:9px;font-size:21px;letter-spacing:-.7px}
+main{padding:24px 0 40px}h1,h2,p{margin:0}h1{font-size:clamp(25px,4vw,34px);letter-spacing:-1.2px}h2{font-size:17px}
+small,p,.label,#scope,#count,#caption,#flows{font-size:13px;color:var(--muted)}small{display:block}
+.row,.actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.row{justify-content:space-between}
+.block,.card{background:white;border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.block,#summary{margin:16px 0}.pill{display:inline-block;background:var(--pale);color:var(--accent);font-weight:650;padding:5px 10px;border-radius:7px;font-size:13px}
+.actions.load{align-items:end;gap:12px}label{font-size:12px;font-weight:650;display:grid;gap:5px;max-width:100%}
+button,input,select{background:#fff;color:var(--ink);border:1px solid #cbd4dd;border-radius:8px;padding:8px 11px;min-height:39px;max-width:100%;font:inherit;font-size:14px}
+input,select{min-width:0}input[type=file]{width:258px;padding:6px}#opening{width:165px}
+button{font-weight:600;cursor:pointer}button:hover:not(:disabled),button[aria-pressed=true]{background:var(--pale);border-color:var(--accent)}
+button:disabled{opacity:.48;cursor:default}button.primary{background:var(--accent);border-color:var(--accent);color:white}button.primary:hover:not(:disabled){background:var(--ink)}
+:focus-visible{outline:3px solid #e7a128;outline-offset:2px}
+#summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.card strong{display:block;font-size:clamp(19px,2.4vw,30px);letter-spacing:-.8px;overflow-wrap:anywhere;margin:4px 0}
+.card:first-child{background:var(--ink);color:white;border-color:var(--ink)}.card:first-child :is(.label,small){color:#e2ebfa}
+#bands{display:grid;grid-template-columns:1fr 1fr;gap:6px 20px;margin-top:12px}
+.band{display:grid;grid-template-columns:85px 1fr minmax(115px,auto);gap:8px;align-items:center;text-align:left;border-color:transparent;font-size:13px}.band b{text-align:right;overflow-wrap:anywhere}
+.track,.fill{display:block;height:9px;border-radius:6px;background:#edf1f6}.fill{background:var(--accent)}.band:first-child .fill{background:#068472}.band:nth-child(n+5) .fill{background:#b8542b}
+.scroll{overflow:auto;margin:16px -20px 12px}table{border-collapse:collapse;width:100%;text-align:left;font-size:14px}th,td{padding:12px 16px;border-block:1px solid #e7ebef;overflow-wrap:anywhere;min-width:86px;max-width:270px}
+th{font-size:12px;color:var(--muted);background:#f6f8fa;white-space:nowrap}td:first-child{font-weight:600}td:nth-child(2),td:nth-child(3){min-width:121px}tr:hover td{background:#f6f8fa}.num{white-space:nowrap}.warn,#error{color:#9f410d;font-weight:650}.ok{color:#006749}
+#error:empty{display:none}#error{margin-top:10px}#search{width:min(235px,100%)}
+details{margin-top:12px}summary{font-weight:600;color:var(--accent);cursor:pointer;font-size:13px}details p{margin-top:8px;max-width:850px}code{overflow-wrap:anywhere}
+@media(max-width:780px){#bands{grid-template-columns:1fr}#summary{gap:8px}.block,.card{padding:13px}.scroll{margin-inline:-13px}}
+@media(max-width:550px){#summary{grid-template-columns:repeat(2,minmax(0,1fr))}.card:first-child{grid-column:1/-1}.card:first-child strong{font-size:24px}main{padding-top:16px}button,input,select{font-size:13px}.band{padding-inline:4px;grid-template-columns:76px 1fr minmax(95px,auto)}#search{width:100%}.actions.load label:first-child{width:100%}header span{font-size:11px}}
+</style>
+</head>
+<body>
+<header><div class="row"><strong class="logo"><svg width="33" height="33" viewBox="0 0 34 34" stroke="var(--icon)" stroke-width="2.7" fill="none" aria-hidden="true"><path d="M4 8h25M4 16h9M4 24h9M17 22l5 5 9-13"/></svg>StatementCheck</strong><span>Offline · INR</span></div></header>
+<main>
+<div class="row"><div><h1>Statement review</h1><p>Check every running balance and trace discrepancies back to the source row.</p></div><div class="actions"><button id="template">Example CSV ↓</button><button id="reset" hidden>Clear &amp; load example</button></div></div>
+<section class="block" aria-label="Report settings">
+<div class="actions load"><label>Source CSV<input type="file" id="file" accept=".csv,text/csv"></label><label>Opening INR<input id="opening" inputmode="text" placeholder="Before first entry"></label><label>File order<select id="order"><option value="oldest">Oldest first</option><option value="newest">Newest first</option></select></label>
+<button id="load" class="primary">Load CSV</button><button id="apply">Update current report</button></div>
+<p role="alert" id="error"></p>
+<details><summary>File format and calculation</summary>
+<p>Use UTF-8 CSV with the header <code>date,description,debit,credit,balance,reference</code>. Reference is optional. Each record needs exactly one positive debit or credit. Use YYYY-MM-DD or DD/MM/YYYY and up to two decimal places. Quote amounts with commas. Limit each file to 20,000 records and 5 MB.</p>
+<p>Choose the file first and enter the balance immediately before the earliest transaction. Newest first reverses the entire file, including entries on the same date. A gap is the recorded balance minus the previous recorded balance adjusted for this transaction. Negative balances can start with a minus sign. Repeated references deserve a check and can be legitimate.</p>
+<p>Load CSV replaces the current report. Update current report applies settings to the data already shown. Totals include all records. Export view includes all filtered pages. Data stays in this tab until cleared or closed. Saved files remain on your device.</p></details></section>
+<div class="actions" aria-live="polite"><span id="mode" class="pill"></span><span id="caption"></span></div>
+<section id="summary" aria-label="Totals"></section>
+<section class="block row"><b id="signal"></b><span id="flows"></span></section>
+<section class="block">
+<div class="row"><div class="actions">
+
+<select id="filter" aria-label="Show results"><option value="all">All records</option><option value="issues">All flagged</option><option>Balance gap</option><option>Repeated reference</option><option>Date order</option></select>
+<input type="search" id="search" aria-label="Find records" placeholder="Description, reference or date"></div>
+<div class="actions"><span id="scope"></span><button id="export">Export view ↓</button></div></div>
+<div class="scroll" tabindex="0" role="region" aria-label="Report rows"><table><thead><tr id="head"></tr></thead><tbody id="body"></tbody></table></div>
+<div class="row"><span id="count" role="status"></span><div class="actions"><button id="prev">Previous</button><button id="next">Next</button></div></div>
+</section>
+<p>Verify results against the source records before making adjustments. A repeated reference alone does not prove a duplicate payment.</p>
+</main>
+<script id="engine">
+'use strict';
+// CSV, INR and date helpers adapted from Leoooo07/PaisePair (MIT).
+const report = (() => {
+  const normal = value => value.normalize('NFC').trim().replace(/\s+/gu, ' ').toLowerCase();
+  function fail(message) { throw new Error(message); }
+
+  // Read quoted UTF-8 CSV, including escaped quotes, CRLFs and multiline fields.
+  function csv(text) {
+    if (text.length > 5000000) fail('Use a CSV under 5 MB.');
+    text = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+    const rows = [];
+    let cell = '', row = [], quoted = false, closed = false;
+    for (let i = 0; i <= text.length; i++) {
+      const c = i === text.length ? '\n' : text[i];
+      if (quoted) {
+        if (c !== '"') cell += c;
+        else if (text[i+1] === '"') { cell += '"'; i++; }
+        else { quoted = false; closed = true; }
+      } else if (c === ',' || c === '\n') {
+        row.push(cell.trim());
+        if (row.length > 100) fail('Too many columns. Keep only the needed fields.');
+        cell = ''; closed = false;
+        if (c === '\n') {
+          if (row.some(Boolean)) rows.push(row);
+          if (rows.length > 20001) fail('Limit each table to 20,000 entries.');
+          row = [];
+        }
+      } else if (c === '"' && cell === '' && !closed) quoted = true;
+      else if (closed && /[ \t]/.test(c)) continue;
+      else if (closed || c === '"') fail('Misplaced quote in record ' + (rows.length+1) + '.');
+      else cell += c;
+    }
+    if (quoted) fail('Missing closing quote in the CSV.');
+    return rows;
+  }
+
+  function paise(value) {
+    const s = value.replace(/^(?:₹|INR)\s*/i, '');
+    if (!/^(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3})(?:\.\d{1,2})?$/.test(s)) return null;
+    const parts = s.replaceAll(',', '').split('.');
+    const n = Number(parts[0]) * 100 + Number((parts[1] || '').padEnd(2, '0'));
+    return Number.isSafeInteger(n) && n >= 0 && n <= 100000000000 ? n : null;
+  }
+
+  function day(value) {
+    const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    const local = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value);
+    if (!iso && !local) return null;
+    const [y,m,d] = (iso ? iso.slice(1) : local.slice(1).reverse()).map(Number);
+    const t = new Date(Date.UTC(y,m-1,d));
+    return y >= 1900 && t.getUTCFullYear() === y && t.getUTCMonth() === m-1 &&
+      t.getUTCDate() === d ? t.getTime()/86400000 : null;
+  }
+
+  function quote(s) {
+    s = String(s);
+    if (/^[\s\u0000-\u001f\ufeff]*[=+\-@＝＋－＠]/u.test(s)) s = "'" + s;
+    return '"' + s.replaceAll('"','""') + '"';
+  }
+
+  function table(text, required) {
+    const rows = csv(text);
+    if (rows.length < 2) fail('Include a header and at least one record.');
+    const keys = rows.shift().map(normal);
+    if (new Set(keys).size !== keys.length || keys.includes('')) fail('Column names must be unique and non-empty.');
+    const missing = required.filter(k => !keys.includes(k));
+    if (missing.length) fail('Missing columns — ' + missing.join(', '));
+    return rows.map((row, i) => {
+      const at = 'Record ' + (i + 2) + ' • ';
+      if (row.length !== keys.length) fail(at + 'Check your column count. Quote amounts containing commas.');
+      const get = key => row[keys.indexOf(key)] || '';
+      const field = (key, optional = false) => {
+        const x = get(key);
+        if ((!optional && !x) || x.length > 200 || x.includes('\0')) fail(at + 'Check ' + key + ' (maximum 200 characters).');
+        return x;
+      };
+      return {get,field,at,line:i+2};
+    });
+  }
+
+  // Generated numeric fields stay numeric. Escape user text before spreadsheet export.
+  function encodeCSV(rows) {
+    return '\uFEFF' + rows.map(fields => fields.map(x =>
+      typeof x === 'number' ? String(x) : quote(x)
+    ).join(',')).join('\r\n') + '\r\n';
+  }
+  const sum = (rows,key) => rows.reduce((n,r) => n+r[key],0);
+  const sample = [
+    'date,description,debit,credit,balance,reference',
+    '2026-06-01,Opening deposit,,5000,15000,TX201',
+    '2026-06-02,Studio rent,3500,,11500,TX202',
+    '2026-06-04,Card settlement,,1290.50,12765.50,TX203',
+    '2026-06-05,Postage,410,,12355.50,TX204',
+    '2026-06-05,Postage,410,,11945.50,TX204',
+    '2026-06-06,Refund,,410,12355.50,TX206',
+    '2026-06-08,Service fee,99.50,,12256,TX207'
+  ].join('\n');
+
+  function signed(value, label) {
+    const negative = value.startsWith('-');
+    const amount = paise(negative ? value.slice(1) : value);
+    if (amount === null) fail(label + ' requires a valid balance in INR.');
+    return negative ? -amount : amount;
+  }
+  function analyse(text, opening, order = 'oldest') {
+    if (!['oldest','newest'].includes(order)) fail('Choose the row order.');
+    let previous = signed(opening.trim(),'Opening balance');
+    let lastDay = null;
+    const frequency = new Map();
+    const rows = table(text,['date','description','debit','credit','balance']).map(({get,field,at,line})=>{
+      const date = get('date'), time = day(date), description = field('description');
+      if (time === null) fail(at + 'Use a valid transaction date.');
+      const ref = field('reference',true), key = normal(ref);
+      if (key) frequency.set(key,(frequency.get(key)||0)+1);
+      const debit = paise(get('debit') || '0'), credit = paise(get('credit') || '0');
+      if (debit === null || credit === null || (!!debit === !!credit))
+        fail(at + 'Enter exactly one positive debit or credit. Leave the other blank or zero.');
+      const balance = signed(get('balance'),at+'Balance');
+      return {line, date, time, description, ref, debit, credit, balance};
+    });
+    if (order === 'newest') rows.reverse();
+    for (const row of rows) {
+      row.expected = previous + row.credit - row.debit;
+      row.gap = row.balance - row.expected;
+      row.flags = [];
+      if (row.gap !== 0) row.flags.push('Balance gap');
+      if (frequency.get(normal(row.ref)) > 1) row.flags.push('Repeated reference');
+      if (lastDay !== null && row.time < lastDay) row.flags.push('Date order');
+      // Restart from this recorded balance so a single gap does not flag every later row.
+      previous = row.balance;
+      lastDay = row.time;
+    }
+    return rows;
+  }
+
+  function summary(rows) {
+    const issues = rows.filter(r => r.flags.length).length;
+    const count = rows.filter(r=>r.gap).length;
+    return {issues,count,closing:rows.at(-1).balance,net:sum(rows,'gap'),
+      debit:sum(rows,'debit'),credit:sum(rows,'credit')};
+  }
+
+  function select(rows, kind, search) {
+    const query = normal(search);
+    return rows.filter(r => (kind==='all' || (kind==='issues' ? r.flags.length : r.flags.includes(kind)))
+      && [r.description,r.ref,r.date].some(s=>normal(s).includes(query)));
+  }
+
+  function exportRows(rows) {
+    return encodeCSV([['record','date','description','reference','debit','credit','balance','expected','gap','flags'],
+      ...rows.map(r=>[r.line,r.date,r.description,r.ref,r.debit/100,r.credit/100,r.balance/100,
+        r.expected/100,r.gap/100,r.flags.join(' | ')||'OK'])]);
+  }
+  return {analyse,summary,select,exportRows,sample};
+})();
+</script>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+const currency = new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'});
+const money = n => currency.format(n/100);
+const note = (id,msg) => { byId(id).textContent = msg; };
+const el = (tag,name,label) => {
+  const item = document.createElement(tag);
+  if (name) item.className = name;
+  if (label !== undefined) item.textContent = label;
+  return item;
+};
+function save(file, data) {
+  const a = document.createElement('a');
+  a.download = file;
+  a.href = URL.createObjectURL(new Blob([data],{type:'text/csv;charset=utf-8'}));
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+}
+function card(label, value, caption) {
+  const base = el('article','card');
+  base.append(el('div','label',label),el('strong','',value),el('small','',caption));
+  byId('summary').append(base);
+}
+function line(items) {
+  const row = el('tr');
+  for (const item of items) {
+    const [value,style,detail] = Array.isArray(item) ? item : [item];
+    const cell = el('td',style,value);
+    if (detail) cell.append(el('small','',detail));
+    row.append(cell);
+  }
+  byId('body').append(row);
+}
+let source = report.sample, demo = true, rows = [], selected = [], page = 0, ticket = 0;
+const pageSize = 40;
+function draw() {
+  const search = byId('search').value;
+  const mode = byId('filter').value;
+  selected = report.select(rows,mode,search);
+  byId('body').replaceChildren();
+  byId('head').replaceChildren();
+  const result = prepare(selected);
+  for (const title of result.labels) byId('head').append(el('th','',title));
+  const start = page * pageSize;
+  const stop = Math.min(result.records.length,start + pageSize);
+  result.records.slice(start,stop).forEach(r => line(result.cells(r)));
+  note('count',stop ? (start+1)+'–'+stop+' of '+result.records.length : 'No results. Change your filters.');
+  byId('prev').disabled = page===0;
+  byId('next').disabled = stop >= result.records.length;
+  byId('export').disabled = !selected.length;
+}
+function refresh() { page=0; draw(); }
+function update(input, isSample, settings, reset) {
+  try {
+    const fresh = calculate(input,settings);
+    rows = fresh; source = input; demo = isSample;
+    commitSettings(settings);
+    byId('summary').replaceChildren();
+    renderSummary(rows);
+    note('mode',demo ? 'Example data' : 'Local data');
+    note('error','');
+    if (reset) { byId('search').value=''; byId('filter').value='all'; }
+    refresh();
+    byId('reset').hidden = demo;
+    return true;
+  } catch (error) {
+    note('error',error.message+' The previous report is still shown.');
+    return false;
+  }
+}
+function reset() {
+  ticket++;
+  byId('file').value='';
+  byId('load').disabled=false;
+  update(report.sample,true,defaults(),true);
+}
+byId('reset').onclick = reset;
+byId('template').onclick = () => save(prefix+'-example.csv',report.sample);
+byId('export').onclick = () => save(prefix+(demo?'-example':'')+'-report.csv',makeExport(selected));
+byId('filter').onchange = refresh;
+byId('search').oninput = refresh;
+byId('prev').onclick = () => { if(page>0) {page--; draw();} };
+byId('next').onclick = () => {if(!byId('next').disabled) {page++; draw();} };
+byId('file').onchange=()=>{
+  ticket++;
+  byId('load').disabled=false;
+  if (byId('file').files.length) prepareFile();
+};
+byId('load').onclick=async()=>{
+  const id=++ticket;
+  byId('load').disabled=true;
+  try {
+    const file=byId('file').files[0];
+    if (!file) throw Error('Choose a CSV file.');
+    if (file.size>5000000) throw Error('Maximum file size is 5 MB.');
+    const buffer=await file.arrayBuffer();
+    if (id!==ticket) return;
+    let input;
+    try { input=new TextDecoder('utf-8',{fatal:true}).decode(buffer); }
+    catch { throw Error('Save the file as UTF-8 CSV.'); }
+    if (update(input,false,readSettings(),true)) byId('file').value='';
+  } catch (error) {
+    if (id===ticket) note('error',error.message+' The previous report is still shown.');
+  } finally {
+    if(id===ticket) byId('load').disabled=false;
+  }
+};
+byId('apply').onclick = () => {update(source,demo,readSettings(),false);};
+const prefix='statementcheck';
+function prepareFile() {
+  byId('opening').value='';
+  byId('opening').focus();
+  note('error','Enter the opening balance for the selected file, then choose Load CSV.');
+}
+const defaults=()=>({opening:'10000.00',order:'oldest'});
+let lastSettings=defaults();
+const readSettings=()=>({opening:byId('opening').value,order:byId('order').value});
+function commitSettings(settings) {
+  lastSettings=settings;
+  byId('opening').value=settings.opening;
+  byId('order').value=settings.order;
+}
+function calculate(text, settings) {return report.analyse(text,settings.opening,settings.order);}
+function makeExport(records) {return report.exportRows(records);}
+function renderSummary(all) {
+  const info=report.summary(all);
+  note('caption',all.length+' transactions · opening '+lastSettings.opening+' · '+lastSettings.order+' first in file');
+  card('Closing balance',money(info.closing),'Last recorded balance');
+  card('Rows to review',info.issues,info.count+' with a balance gap');
+  card('Net gap',money(info.net),'Recorded minus expected');
+  note('flows','Credits '+money(info.credit)+'   /   Debits '+money(info.debit));
+  note('signal',info.count ? 'Check '+info.count+' balance gap'+(info.count===1?'':'s')+' even if the net gap is zero.' : 'All recorded balances reconcile with the supplied opening balance.');
+}
+function prepare(visible) {
+  note('scope',visible.filter(r=>r.flags.length).length+' flagged in view');
+  return {
+    records:visible, labels:['Record','Date','Description','Movement','Expected','Recorded','Gap','Review'],
+    cells:r=>[r.line,r.date,[r.description,'',r.ref],[money(r.credit-r.debit),'num'],
+      [money(r.expected),'num'],[money(r.balance),'num'],[money(r.gap),r.gap?'num warn':'num'],
+      [r.flags.join(' · ')||'OK',r.flags.length?'warn':'ok']]
+  };
+}
+reset();
+</script>
+</body>
+</html>

@@ -1,2 +1,45 @@
 # StatementCheck
-Check a bank CSV against its running balances. Locate gaps, repeated references and date-order errors offline.
+
+**Where does the running balance stop adding up?** Check an INR bank statement against its opening balance. Each result shows the expected balance, the recorded amount and the gap for one transaction.
+
+[Download the project ZIP](https://github.com/Leoooo07/StatementCheck/archive/refs/heads/main.zip) · [Inspect the standalone app](./StatementCheck.html) · [Report a problem](https://github.com/Leoooo07/StatementCheck/issues/new)
+
+Extract the ZIP and open `StatementCheck.html` in a modern browser. The app runs locally without installation, a login or a server. It starts with fictional data. No files are uploaded.
+
+## Try the example
+
+1. The example starts at ₹10,000. Seven transactions end with a recorded balance of ₹12,256.
+2. Select **Balance gap**. Record 4 shows an expected ₹12,790.50 and a recorded ₹12,765.50. The difference is **−₹25**. Check that movement against the source before making any adjustments.
+3. Select **Repeated reference**. Both postage entries use TX204. A shared reference is a review signal, and the two entries may be legitimate. Choose **Export view** to save the filtered rows.
+
+## Use your own data
+
+Use **Example CSV** to download a template. Save your input as UTF-8 CSV with a comma separator and one header row.
+
+```csv
+date,description,debit,credit,balance,reference
+2026-06-01,Opening deposit,,5000,15000,TX201
+2026-06-02,Studio rent,3500,,11500,TX202
+```
+
+Choose the file first. Enter the balance immediately before its earliest transaction, choose the order of the rows and click **Load CSV**. If you choose **Newest first**, the tool reverses the complete input, including entries with the same date. Use **Update current report** to change these settings for the data on screen.
+
+- Use exactly one positive debit or credit per transaction. Leave the other blank or zero. Use a leading minus sign for an overdraft.
+- The optional reference column helps spot repeated identifiers. Empty references are ignored. Record numbers count the header as record 1 and skip entirely blank records.
+- Expected balance equals the previous recorded balance plus credit minus debit. The gap equals recorded minus expected. Calculations restart from each recorded balance to isolate discrepancies. Two opposing gaps can cancel in the net total, so check the gap count too.
+- Review date reversals in the source. The tool never sorts transactions by date or changes a bank record. It cannot identify missing transactions when all the supplied balances still agree.
+
+## File limits and privacy
+
+- Use YYYY-MM-DD or DD/MM/YYYY and enter INR amounts with at most two decimals. Quote amounts containing commas. Money is calculated in integer paise.
+- Each file supports up to 5 MB, 20,000 records and 100 columns. Individual amounts can be up to ₹100 crore in magnitude.
+- Headline totals describe the full file. **Export view** includes every page of the filtered view. Import IDs as text in your spreadsheet to keep leading zeros.
+- Clear the report or close the tab when finished. Your local input and downloaded files remain on disk. Keep private files outside the repository.
+
+## Development
+
+Run `node --test test.cjs` using Node.js 24 or newer. The tests use the embedded engine and a minimal DOM to exercise the page controls. See [contribution guidelines](./CONTRIBUTING.md).
+
+An optional independent closing balance would help catch truncated exports. A contribution should handle overdrafts and distinguish an incomplete file from an individual gap.
+
+Built with AI assistance. CSV and INR helpers are adapted from [PaisePair](https://github.com/Leoooo07/PaisePair). [MIT license](./LICENSE)
