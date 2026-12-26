@@ -2,9 +2,9 @@
 
 **Where does the running balance stop adding up?** Check an INR bank statement against its opening balance and an optional closing balance from the bank. Each result shows the expected balance, the recorded amount and the gap for one transaction.
 
-[Download the project ZIP](https://github.com/Leoooo07/StatementCheck/archive/refs/heads/main.zip) · [Inspect the standalone app](./StatementCheck.html) · [Report a problem](https://github.com/Leoooo07/StatementCheck/issues/new)
+[**Download StatementCheck.html**](https://github.com/Leoooo07/StatementCheck/releases/download/v0.1.0/StatementCheck.html) · [Release notes](https://github.com/Leoooo07/StatementCheck/releases/tag/v0.1.0) · [Source ZIP](https://github.com/Leoooo07/StatementCheck/archive/refs/heads/main.zip) · [Give feedback](https://github.com/Leoooo07/StatementCheck/issues/new?template=feedback.yml)
 
-Extract the ZIP and open `StatementCheck.html` in a modern browser. The app runs locally without installation, a login or a server. It starts with fictional data. No files are uploaded.
+Open the downloaded HTML file in a desktop browser. It starts with fictional records and runs offline. The source ZIP includes the tests.
 
 ## Try the example
 
@@ -43,8 +43,10 @@ The closing check uses the last recorded balance in the full report after applyi
 - Headline totals describe the full file. **Export view** includes every page of the filtered view. Import IDs as text in your spreadsheet to keep leading zeros.
 - Clear the report or close the tab when finished. Your local input and downloaded files remain on disk. Keep private files outside the repository.
 
-## Development
+## Contribute
 
-Run `node --test test.cjs` using Node.js 24 or newer. The tests use the embedded engine and a minimal DOM to exercise the page controls. See [contribution guidelines](./CONTRIBUTING.md).
+[First contribution · Search using either date format](https://github.com/Leoooo07/StatementCheck/issues/1) · [Contribution guide](./CONTRIBUTING.md)
+
+Run `node --test test.cjs` using Node.js 24 or newer. The tests use the embedded engine and a minimal DOM to exercise the page controls.
 
 Built with AI assistance. CSV and INR helpers are adapted from [PaisePair](https://github.com/Leoooo07/PaisePair). [MIT license](./LICENSE)

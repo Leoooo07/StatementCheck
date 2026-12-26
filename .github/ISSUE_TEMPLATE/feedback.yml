@@ -1,0 +1,50 @@
+name: Report a problem or suggest a change
+description: Share a StatementCheck result or workflow that could be clearer.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This conversation is public. Please use the built-in example or invented data. Never upload bank files, invoices, credentials, screenshots of real accounts or personal details.
+        [Check existing issues](https://github.com/Leoooo07/StatementCheck/issues) before opening a new one.
+  - type: dropdown
+    id: area
+    attributes:
+      label: What were you trying to do?
+      options:
+        - Bank statement checks
+        - Import a CSV
+        - Search or filter
+        - Export results
+        - Use the interface or documentation
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What did you do?
+      description: Include the opening balance, optional closing balance, file order and filters. Use invented numbers.
+      placeholder: Opening 10000, closing 12256, oldest first, Balance gap
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What happened and what would have helped?
+      description: Describe the result you saw and what you expected instead.
+      placeholder: I expected a matching closing balance and a ₹25 gap on record 4.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Version and setup
+      description: Include the release or commit and browser version if known.
+      placeholder: v0.1.0 on desktop Chrome
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Before posting
+      options:
+        - label: I have left out all real financial and personal information.
+          required: true
