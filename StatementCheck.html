@@ -18,7 +18,8 @@ small,p,.label,#scope,#count,#caption,#flows{font-size:13px;color:var(--muted)}s
 .block,#summary{margin:16px 0}.pill{display:inline-block;background:var(--pale);color:var(--accent);font-weight:650;padding:5px 10px;border-radius:7px;font-size:13px}
 .actions.load{align-items:end;gap:12px}label{font-size:12px;font-weight:650;display:grid;gap:5px;max-width:100%}
 button,input,select{background:#fff;color:var(--ink);border:1px solid #cbd4dd;border-radius:8px;padding:8px 11px;min-height:39px;max-width:100%;font:inherit;font-size:14px}
-input,select{min-width:0}input[type=file]{width:258px;padding:6px}#opening{width:165px}
+input,select{min-width:0}input[type=file]{width:258px;padding:6px}#opening,#closing{width:165px}
+#closingCheck{flex-basis:100%;overflow-wrap:anywhere}#closingCheck:empty{display:none}
 button{font-weight:600;cursor:pointer}button:hover:not(:disabled),button[aria-pressed=true]{background:var(--pale);border-color:var(--accent)}
 button:disabled{opacity:.48;cursor:default}button.primary{background:var(--accent);border-color:var(--accent);color:white}button.primary:hover:not(:disabled){background:var(--ink)}
 :focus-visible{outline:3px solid #e7a128;outline-offset:2px}
@@ -41,16 +42,21 @@ details{margin-top:12px}summary{font-weight:600;color:var(--accent);cursor:point
 <main>
 <div class="row"><div><h1>Statement review</h1><p>Check every running balance and trace discrepancies back to the source row.</p></div><div class="actions"><button id="template">Example CSV ↓</button><button id="reset" hidden>Clear &amp; load example</button></div></div>
 <section class="block" aria-label="Report settings">
-<div class="actions load"><label>Source CSV<input type="file" id="file" accept=".csv,text/csv"></label><label>Opening INR<input id="opening" inputmode="text" placeholder="Before first entry"></label><label>File order<select id="order"><option value="oldest">Oldest first</option><option value="newest">Newest first</option></select></label>
+<div class="actions load"><label>Source CSV<input type="file" id="file" accept=".csv,text/csv"></label>
+<label>Opening INR<input id="opening" inputmode="text" placeholder="Before first entry"></label>
+<label>Closing INR (optional)<input id="closing" inputmode="text" placeholder="From statement"></label>
+<label>File order<select id="order"><option value="oldest">Oldest first</option><option value="newest">Newest first</option></select></label>
 <button id="load" class="primary">Load CSV</button><button id="apply">Update current report</button></div>
 <p role="alert" id="error"></p>
 <details><summary>File format and calculation</summary>
 <p>Use UTF-8 CSV with the header <code>date,description,debit,credit,balance,reference</code>. Reference is optional. Each record needs exactly one positive debit or credit. Use YYYY-MM-DD or DD/MM/YYYY and up to two decimal places. Quote amounts with commas. Limit each file to 20,000 records and 5 MB.</p>
 <p>Choose the file first and enter the balance immediately before the earliest transaction. Newest first reverses the entire file, including entries on the same date. A gap is the recorded balance minus the previous recorded balance adjusted for this transaction. Negative balances can start with a minus sign. Repeated references deserve a check and can be legitimate.</p>
+<p>For an independent check, enter the bank’s closing balance for the same period. The tool compares it with the last recorded balance after applying the file order. A difference can indicate a missing transaction or a different date range. A match cannot prove the file is complete.</p>
 <p>Load CSV replaces the current report. Update current report applies settings to the data already shown. Totals include all records. Export view includes all filtered pages. Data stays in this tab until cleared or closed. Saved files remain on your device.</p></details></section>
 <div class="actions" aria-live="polite"><span id="mode" class="pill"></span><span id="caption"></span></div>
 <section id="summary" aria-label="Totals"></section>
-<section class="block row"><b id="signal"></b><span id="flows"></span></section>
+<section class="block row"><b id="signal"></b><span id="flows"></span>
+<p id="closingCheck" role="status"></p></section>
 <section class="block">
 <div class="row"><div class="actions">
 
@@ -198,10 +204,14 @@ const report = (() => {
     return rows;
   }
 
-  function summary(rows) {
+  function summary(rows, closingInput = '') {
+    const closing = rows.at(-1).balance;
+    const target = closingInput.trim();
+    const expectedClosing = target ? signed(target,'Expected closing balance') : null;
+    const closingGap = expectedClosing === null ? null : closing - expectedClosing;
     const issues = rows.filter(r => r.flags.length).length;
     const count = rows.filter(r=>r.gap).length;
-    return {issues,count,closing:rows.at(-1).balance,net:sum(rows,'gap'),
+    return {issues,count,closing,expectedClosing,closingGap,net:sum(rows,'gap'),
       debit:sum(rows,'debit'),credit:sum(rows,'credit')};
   }
 
@@ -275,10 +285,11 @@ function refresh() { page=0; draw(); }
 function update(input, isSample, settings, reset) {
   try {
     const fresh = calculate(input,settings);
+    const info = report.summary(fresh,settings.closing);
     rows = fresh; source = input; demo = isSample;
     commitSettings(settings);
     byId('summary').replaceChildren();
-    renderSummary(rows);
+    renderSummary(rows,info);
     note('mode',demo ? 'Example data' : 'Local data');
     note('error','');
     if (reset) { byId('search').value=''; byId('filter').value='all'; }
@@ -331,27 +342,36 @@ byId('apply').onclick = () => {update(source,demo,readSettings(),false);};
 const prefix='statementcheck';
 function prepareFile() {
   byId('opening').value='';
+  byId('closing').value='';
   byId('opening').focus();
   note('error','Enter the opening balance for the selected file, then choose Load CSV.');
 }
-const defaults=()=>({opening:'10000.00',order:'oldest'});
+const defaults=()=>({opening:'10000.00',closing:'',order:'oldest'});
 let lastSettings=defaults();
-const readSettings=()=>({opening:byId('opening').value,order:byId('order').value});
+const readSettings=()=>({opening:byId('opening').value,closing:byId('closing').value,order:byId('order').value});
 function commitSettings(settings) {
   lastSettings=settings;
   byId('opening').value=settings.opening;
+  byId('closing').value=settings.closing;
   byId('order').value=settings.order;
 }
 function calculate(text, settings) {return report.analyse(text,settings.opening,settings.order);}
 function makeExport(records) {return report.exportRows(records);}
-function renderSummary(all) {
-  const info=report.summary(all);
+function renderSummary(all, info) {
   note('caption',all.length+' transactions · opening '+lastSettings.opening+' · '+lastSettings.order+' first in file');
   card('Closing balance',money(info.closing),'Last recorded balance');
   card('Rows to review',info.issues,info.count+' with a balance gap');
   card('Net gap',money(info.net),'Recorded minus expected');
   note('flows','Credits '+money(info.credit)+'   /   Debits '+money(info.debit));
-  note('signal',info.count ? 'Check '+info.count+' balance gap'+(info.count===1?'':'s')+' even if the net gap is zero.' : 'All recorded balances reconcile with the supplied opening balance.');
+  note('signal',info.count ? 'Check '+info.count+' balance gap'+(info.count===1?'':'s')+' even if the net gap is zero.' : 'Each row reconciles from the opening or previous balance.');
+  const gap = info.closingGap;
+  const check = byId('closingCheck');
+  check.className = gap === null ? '' : gap === 0 ? 'ok' : 'warn';
+  if (gap === null) check.textContent = '';
+  else if (gap === 0) check.textContent = 'Closing balance matches the supplied '+money(info.expectedClosing)+'.';
+  else check.textContent = 'Closing mismatch. The last balance is '+money(Math.abs(gap))+
+    (gap < 0 ? ' below ' : ' above ')+money(info.expectedClosing)+
+    '. Check the statement period and look for missing entries.';
 }
 function prepare(visible) {
   note('scope',visible.filter(r=>r.flags.length).length+' flagged in view');
