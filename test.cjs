@@ -257,3 +257,31 @@ test('new input and reset clear the previous closing target',async()=>{
   assert.equal(ids.closing.value,'');
   assert.equal(ids.closingCheck.textContent,'');
 });
+
+test('complete date search matches both supported source formats, preserving original dates', () => {
+  const rows = analyse(header + '2026-06-04,Card settlement,,10,10,A\n04/06/2026,Fee,2,,8,B\n2026-06-05,Deposit,,2,10,C','0');
+  for (const query of ['2026-06-04','04/06/2026']) {
+    const matches = select(rows,'all',query);
+    assert.equal(matches.length,2);
+    assert.equal(matches[0].date,'2026-06-04');
+    assert.equal(matches[1].date,'04/06/2026');
+    const exported = exportRows(matches);
+    assert.match(exported,/2026-06-04/);
+    assert.match(exported,/04\/06\/2026/);
+  }
+  assert.equal(select(rows,'all','31/06/2026').length,0);
+  assert.equal(select(rows,'all','2026-06').length,2);
+  assert.equal(select(rows,'all','Fee').length,1);
+  assert.equal(select(rows,'all','B').length,1);
+  const demo = analyse(sample,'10000');
+  assert.equal(select(demo,'Balance gap','04/06/2026').length,1);
+});
+
+test('filtered page date search exports the same row with its original date', async () => {
+  const {ids,downloads}=page();
+  ids.filter.value='Balance gap'; ids.filter.onchange();
+  ids.search.value='04/06/2026'; ids.search.oninput();
+  assert.equal(ids.body.children.length,1);
+  ids.export.click();
+  assert.match(await downloads[0].href.text(),/2026-06-04/);
+});

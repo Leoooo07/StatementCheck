@@ -230,8 +230,9 @@ const report = (() => {
 
   function select(rows, kind, search) {
     const query = normal(search);
+    const dateQuery = day(query);
     return rows.filter(r => (kind==='all' || (kind==='issues' ? r.flags.length : r.flags.includes(kind)))
-      && [r.description,r.ref,r.date].some(s=>normal(s).includes(query)));
+      && ((dateQuery !== null && r.time === dateQuery) || [r.description,r.ref,r.date].some(s=>normal(s).includes(query))));
   }
 
   function exportRows(rows) {
