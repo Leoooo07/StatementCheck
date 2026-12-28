@@ -2,7 +2,7 @@
 
 ## Make a first contribution
 
-**Try the sample.** [Download StatementCheck.html](https://github.com/Leoooo07/StatementCheck/releases/download/v0.1.0/StatementCheck.html) and check record 4’s ₹25 gap and the independent closing balance. [Share feedback](https://github.com/Leoooo07/StatementCheck/issues/new?template=feedback.yml) if a step is confusing or the figures differ. You can help without writing code.
+**Try the sample.** [Download StatementCheck.html](https://github.com/Leoooo07/StatementCheck/releases/latest/download/StatementCheck.html) and check record 4’s ₹25 gap and the independent closing balance. [Share feedback](https://github.com/Leoooo07/StatementCheck/issues/new?template=feedback.yml) if a step is confusing or the figures differ. You can help without writing code.
 
 **Try a code change.** [Search using either date format](https://github.com/Leoooo07/StatementCheck/issues/1) is a small example with steps to reproduce and checks to run. Check its status and any linked pull requests first. If it is taken, [browse open starter issues](https://github.com/Leoooo07/StatementCheck/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) or propose a small improvement to the instructions.
 

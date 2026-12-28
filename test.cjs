@@ -47,6 +47,71 @@ test('newest-first source reverses same-day rows while retaining record numbers'
   assert.equal(rows[2].line,6);
   assert.equal(summary(rows).count,1);
 });
+const mixedDays = header + [
+  '2026-06-02,Refund,,50,150,A',
+  '02/06/2026,Fare,20,,130,B',
+  '2026-06-01,Deposit,,100,100,C'
+].join('\n');
+
+test('newest dates with oldest entries first each day preserve source records and closing',()=>{
+  const reversed=summary(analyse(mixedDays,'0','newest'),'130');
+  assert.equal(reversed.count,2);
+  assert.equal(reversed.closingGap,2000);
+  const rows=analyse(mixedDays,'0','newest','oldest');
+  assert.deepEqual(Array.from(rows,r=>r.line),[4,2,3]);
+  assert.equal(summary(rows,'130').closingGap,0);
+  assert.equal(summary(rows).issues,0);
+  assert.match(exportRows(rows),/3,"02\/06\/2026","Fare","B",20,0,130,130,0,"OK"/);
+});
+
+test('oldest dates with newest entries first each day keep genuine gaps and duplicate flags',()=>{
+  const text=header+[
+    '2026-06-01,Fee,0.04,,-0.02,R',
+    '2026-06-01,Refund,,0.02,0.02,X',
+    '2026-06-02,Fare,1,,0.97,R',
+    '2026-06-02,Deposit,,2,1.97,Y'
+  ].join('\n');
+  const rows=analyse(text,'0','oldest','newest');
+  assert.deepEqual(Array.from(rows,r=>r.line),[3,2,5,4]);
+  assert.deepEqual(Array.from(rows,r=>r.gap),[0,0,-1,0]);
+  assert.equal(select(rows,'Repeated reference','').length,2);
+  assert.equal(summary(rows,'0.97').closingGap,0);
+});
+
+test('a same-day override never sorts nonadjacent dates or hides a date reversal',()=>{
+  const text=header+'2026-06-02,A,,1,1,\n2026-06-01,B,,2,3,\n2026-06-02,C,,3,6,';
+  const rows=analyse(text,'0','oldest','newest');
+  assert.deepEqual(Array.from(rows,r=>r.line),[2,3,4]);
+  assert.equal(select(rows,'Date order','')[0].line,3);
+  assert.throws(()=>analyse(text,'0','oldest','guess'),/same-day/i);
+});
+
+test('load, update, filter, export and reset respect the order within a day',async()=>{
+  const {ids,downloads}=page();
+  assert.equal(ids.withinDay.value,'file');
+  ids.file.files=[new Blob([mixedDays])]; ids.file.onchange();
+  ids.opening.value='0'; ids.closing.value='130';
+  ids.order.value='newest'; ids.withinDay.value='oldest';
+  await ids.load.onclick();
+  assert.match(ids.caption.textContent,/oldest first within each day/);
+  assert.match(ids.closingCheck.textContent,/matches/);
+  ids.filter.value='Balance gap'; ids.filter.onchange();
+  assert.equal(ids.export.disabled,true);
+  ids.withinDay.value='file'; ids.apply.click();
+  assert.equal(ids.body.children.length,2);
+  assert.match(ids.closingCheck.textContent,/₹20\.00 above/);
+  ids.withinDay.value='oldest'; ids.apply.click();
+  assert.equal(ids.body.children.length,0);
+  ids.filter.value='all'; ids.filter.onchange();
+  ids.export.click();
+  const csv=await downloads[0].href.text();
+  assert.deepEqual(csv.trim().split('\r\n').slice(1).map(r=>r.split(',')[0]),['4','2','3']);
+  ids.reset.click();
+  assert.equal(ids.withinDay.value,'file');
+  assert.equal(ids.order.value,'oldest');
+  assert.match(ids.signal.textContent,/1 balance gap/);
+});
+
 test('overdraft, zero, blank references and paise work across leap day',()=>{
   const text=header+'29/02/2024,"Tea, rolls",0.05,0,-0.03,\r\n01/03/2024,Refund,,0.03,0,';
   const rows=analyse(text,'0.02');

@@ -2,7 +2,7 @@
 
 **Where does the running balance stop adding up?** Check an INR bank statement against its opening balance and an optional closing balance from the bank. Each result shows the expected balance, the recorded amount and the gap for one transaction.
 
-[**Download StatementCheck.html**](https://github.com/Leoooo07/StatementCheck/releases/download/v0.1.0/StatementCheck.html) · [Release notes](https://github.com/Leoooo07/StatementCheck/releases/tag/v0.1.0) · [Source ZIP](https://github.com/Leoooo07/StatementCheck/archive/refs/heads/main.zip) · [Give feedback](https://github.com/Leoooo07/StatementCheck/issues/new?template=feedback.yml)
+[**Download StatementCheck.html**](https://github.com/Leoooo07/StatementCheck/releases/latest/download/StatementCheck.html) · [Release notes](https://github.com/Leoooo07/StatementCheck/releases/latest) · [Source ZIP](https://github.com/Leoooo07/StatementCheck/archive/refs/heads/main.zip) · [Give feedback](https://github.com/Leoooo07/StatementCheck/issues/new?template=feedback.yml)
 
 Open the downloaded HTML file in a desktop browser. It starts with fictional records and runs offline. The source ZIP includes the tests.
 
@@ -25,12 +25,28 @@ date,description,debit,credit,balance,reference
 2026-06-02,Studio rent,3500,,11500,TX202
 ```
 
-Choose the file first. Enter the balance immediately before its earliest transaction, optionally enter the closing balance from the bank for that same period, choose the order of the rows and click **Load CSV**. If you choose **Newest first**, the tool reverses the complete input, including entries with the same date. Use **Update current report** to change these settings for the data on screen.
+Choose the file first. Enter the balance immediately before its earliest transaction, optionally enter the closing balance from the bank for that same period, choose the order of the rows and click **Load CSV**. By default, **Newest first** reverses every row, including entries with the same date. If the order inside each day differs, [set it separately](#when-dates-and-transactions-run-in-opposite-directions). Use **Update current report** to change these settings for the data on screen.
 
 - Use exactly one positive debit or credit per transaction. Leave the other blank or zero. Use a leading minus sign for an overdraft.
 - The optional reference column helps spot repeated identifiers. Empty references are ignored. Record numbers count the header as record 1 and skip entirely blank records.
 - Expected balance equals the previous recorded balance plus credit minus debit. The gap equals recorded minus expected. Calculations restart from each recorded balance to isolate discrepancies. Two opposing gaps can cancel in the net total, so check the gap count too.
 - Review date reversals in the source. The tool never sorts transactions by date or changes a bank record.
+
+## When dates and transactions run in opposite directions
+
+This fictional export lists 2 June first, but the refund came before the fare on that day.
+
+```csv
+date,description,debit,credit,balance,reference
+2026-06-02,Refund,,50,150,A
+02/06/2026,Fare,20,,130,B
+2026-06-01,Deposit,,100,100,C
+```
+
+1. Choose the file, enter opening `0` and closing `130`, and set **File order** to **Newest first**. Leave **Within each day** at **Same as file order** and choose **Load CSV**. The fare is processed before the refund. The report shows two gaps and a ₹150 close.
+2. Set **Within each day** to **Oldest first** and choose **Update current report**. Records 4, 2 and 3 now run in posting order. The closing balance is **₹130** with no gaps. The export retains the original record numbers and date text.
+
+For the opposite layout, choose **Oldest first** for the file and **Newest first** within each day. Only consecutive rows for the same calendar date are grouped. Verify the sequence against the source before changing it. A smaller gap alone cannot establish posting order.
 
 ## Check for a missing final entry
 
