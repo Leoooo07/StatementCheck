@@ -6,7 +6,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const html = fs.readFileSync(path.join(__dirname,'StatementCheck.html'),'utf8');
-const scripts = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)].map(m=>m[1]);
+const scripts = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script\b[^>]*>/gi)].map(m=>m[1]);
 const lib = vm.runInNewContext(scripts[0]+'\nreport');
 const {analyse, sample, summary, select, exportRows} = lib;
 
