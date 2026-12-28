@@ -1,5 +1,11 @@
 # StatementCheck
 
+[**Try the live example**](https://leoooo07.github.io/StatementCheck/StatementCheck.html) · [Test results](https://github.com/Leoooo07/StatementCheck/actions/workflows/check.yml)
+
+Set the closing balance to 12256. The statement closes correctly, but record 4 is ₹25 short.
+
+![Sample view of StatementCheck](./preview.jpg)
+
 **Where does the running balance stop adding up?** Check an INR bank statement against its opening balance and an optional closing balance from the bank. Each result shows the expected balance, the recorded amount and the gap for one transaction.
 
 [**Download StatementCheck.html**](https://github.com/Leoooo07/StatementCheck/releases/latest/download/StatementCheck.html) · [Release notes](https://github.com/Leoooo07/StatementCheck/releases/latest) · [Source ZIP](https://github.com/Leoooo07/StatementCheck/archive/refs/heads/main.zip) · [Give feedback](https://github.com/Leoooo07/StatementCheck/issues/new?template=feedback.yml)
@@ -63,7 +69,7 @@ The closing check uses the last recorded balance in the full report after applyi
 
 ## Contribute
 
-See how a report about [date formats in transaction search](https://github.com/Leoooo07/StatementCheck/issues/1) led to a [proposed fix](https://github.com/Leoooo07/StatementCheck/pull/2). Before starting a change, check [open pull requests](https://github.com/Leoooo07/StatementCheck/pulls) and read the [contribution guide](./CONTRIBUTING.md).
+See how a report about [date formats in transaction search](https://github.com/Leoooo07/StatementCheck/issues/1) led to a [merged fix by @Devesh-Yadav10](https://github.com/Leoooo07/StatementCheck/pull/2). Before starting a change, check [open pull requests](https://github.com/Leoooo07/StatementCheck/pulls) and read the [contribution guide](./CONTRIBUTING.md).
 
 Run `node --test test.cjs` using Node.js 24 or newer. The tests use the embedded engine and a minimal DOM to exercise the page controls.
 
