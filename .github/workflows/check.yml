@@ -19,3 +19,4 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - run: node --test test.cjs
+      - run: python3 scripts/browser-smoke.py

@@ -17,7 +17,9 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - run: node --test test.cjs
+      - run: python3 scripts/browser-smoke.py
   publish:
+    concurrency: publish-release
     needs: verify
     runs-on: ubuntu-latest
     permissions:
@@ -29,7 +31,4 @@ jobs:
       - name: Publish tested HTML and checksum
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          set -eu
-          sha256sum StatementCheck.html > SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" StatementCheck.html SHA256SUMS --verify-tag --generate-notes
+        run: bash scripts/publish.sh
