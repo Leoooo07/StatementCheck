@@ -19,7 +19,7 @@ Open the downloaded HTML file in a desktop browser. It starts with fictional rec
 3. Select **Repeated reference**. Both postage entries use TX204. A shared reference is a review signal, and the two entries may be legitimate. Choose **Export view** to save the filtered rows.
 4. Enter `12256` in **Closing INR (optional)** and choose **Update current report**. The closing amount matches, while the ₹25 row gap remains. Change the target to `12256.01` to see a one-paisa shortfall.
 
-Checking a missing refund? Review the flagged rows, choose **Export view** and [import the credits into RefundTally](https://github.com/Leoooo07/RefundTally#bring-bank-credits-from-statementcheck). Confirm the reference before linking a credit. [Explore all five finance tools](https://github.com/Leoooo07).
+Checking a missing refund? Review the flagged rows, choose **Export view** and [import the credits into RefundTally](https://github.com/Leoooo07/RefundTally#bring-bank-credits-from-statementcheck). Confirm the reference before linking a credit. [Explore all six tools](https://leoooo07.github.io/Leoooo07/) · [GitHub profile](https://github.com/Leoooo07).
 
 ## Use your own data
 
