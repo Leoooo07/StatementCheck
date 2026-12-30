@@ -285,3 +285,66 @@ test('filtered page date search exports the same row with its original date', as
   ids.export.click();
   assert.match(await downloads[0].href.text(),/2026-06-04/);
 });
+
+const separated = '\uFEFF\r\n"date";description;debit;credit;balance;reference\r\n' +
+  '01/06/2026;"Kite; ""East"", shop";;1,200.99;1,200.99;A\r\n' +
+  '2026-06-02;Fee;0.25;;1200.74;B';
+test('semicolon statements produce the same comma report and exact paise',()=>{
+  const rows=analyse(separated,'0');
+  const expected=analyse(header+'01/06/2026,"Kite; ""East"", shop",,1200.99,1200.99,A\n2026-06-02,Fee,0.25,,1200.74,B','0');
+  assert.equal(summary(rows,'1200.74').closingGap,0);
+  assert.equal(exportRows(rows),exportRows(expected));
+  assert.equal(rows[0].description,'Kite; "East", shop');
+});
+
+test('only unquoted header separators matter, even with multiline fields and blank records',()=>{
+  for (const [sep,other] of [[';',','],[',',';']]) {
+    const csv=['"extra'+other+'field"','balance','date','credit','debit','description'].join(sep)+'\n\n'+
+      ['x','1.01','2026-06-01','1.01','','"First\nSecond'+sep+' part"'].join(sep);
+    const [r]=analyse(csv,'0');
+    assert.equal(r.line,2);
+    assert.equal(r.gap,0);
+    assert.equal(r.description,'First\nSecond'+sep+' part');
+  }
+});
+
+test('reject mixed headers, wrong row separators, broken quoting and decimal commas',()=>{
+  assert.throws(()=>analyse(separated.replace(';balance',',balance'),'0'),/separator/);
+  assert.throws(()=>analyse(separated.replace('Fee;0.25','Fee,0.25'),'0'),/Record 3/);
+  assert.throws(()=>analyse(separated.replace('0.25','0,25'),'0'),/Record 3/);
+  assert.throws(()=>analyse(separated.replace('Fee','"Fee'),'0'),/closing quote/);
+});
+
+test('bad replacement cannot export old rows or apply new settings to old data',async()=>{
+  const {ids,downloads}=page();
+  ids.file.files=[new Blob([sample])];ids.file.onchange();ids.opening.value='10000';
+  await ids.load.onclick();
+  ids.file.files=[new Blob(['wrong;columns\n1;2'])];ids.file.onchange();
+  assert.equal(ids.export.disabled,true);
+  ids.opening.value='0';await ids.load.onclick();
+  assert.equal(ids.apply.disabled,true);
+  ids.search.value='Card';ids.search.oninput();ids.export.click();
+  assert.equal(downloads.length,0);
+  assert.equal(ids.body.children.length,1);
+  ids.file.files=[new Blob([separated])];ids.file.onchange();ids.opening.value='0';ids.closing.value='1200.74';
+  await ids.load.onclick();
+  assert.equal(ids.apply.disabled,false);
+  assert.match(ids.closingCheck.textContent,/matches/);
+  ids.search.value='Kite';ids.search.oninput();ids.export.click();
+  const bytes=Buffer.from(await downloads[0].href.arrayBuffer());
+  assert.deepEqual(bytes,Buffer.from(exportRows(analyse(separated,'0').slice(0,1))));
+});
+
+test('reset cancels a pending replacement and restores example export',async()=>{
+  const {ids}=page();
+  let finish;
+  ids.file.files=[{size:20,arrayBuffer:()=>new Promise(resolve=>{finish=resolve})}];
+  ids.file.onchange();ids.opening.value='0';
+  const read=ids.load.onclick();
+  assert.equal(ids.reset.hidden,false);
+  assert.equal(ids.export.disabled,true);
+  ids.reset.click();finish(await new Blob([separated]).arrayBuffer());await read;
+  assert.equal(ids.mode.textContent,'Example data');
+  assert.equal(ids.export.disabled,false);
+  assert.equal(ids.apply.disabled,false);
+});

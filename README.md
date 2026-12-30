@@ -23,7 +23,7 @@ Checking a missing refund? Review the flagged rows, choose **Export view** and [
 
 ## Use your own data
 
-Use **Example CSV** to download a template. Save your input as UTF-8 CSV with a comma separator and one header row.
+Use **Example CSV** to download a template. Save your input as UTF-8 CSV with one header row. StatementCheck detects commas or semicolons from that header. Use the same separator throughout and quote fields that contain it. Use a decimal point for paise.
 
 ```csv
 date,description,debit,credit,balance,reference
@@ -37,6 +37,18 @@ Choose the file first. Enter the balance immediately before its earliest transac
 - The optional reference column helps spot repeated identifiers. Empty references are ignored. Record numbers count the header as record 1 and skip entirely blank records.
 - Expected balance equals the previous recorded balance plus credit minus debit. The gap equals recorded minus expected. Calculations restart from each recorded balance to isolate discrepancies. Two opposing gaps can cancel in the net total, so check the gap count too.
 - Review date reversals in the source. The tool never sorts transactions by date or changes a bank record.
+
+## Try a semicolon statement
+
+Save these fictional rows as a UTF-8 CSV. Select the file, enter opening **0** and closing **1200.74**, choose **Oldest first** and load it. You should see two transactions and no balance gaps.
+
+~~~csv
+date;description;debit;credit;balance;reference
+01/06/2026;"Kite; East, shop";;1200.99;1200.99;R1
+2026-06-02;Fee;0.25;;1200.74;R2
+~~~
+
+**Export view** always writes a comma-separated report for RefundTally. Selecting a replacement file pauses export and updates to the previous report until the new file loads successfully. If a file fails, correct it and select it again, or choose **Clear & load example** to discard the previous report.
 
 ## When dates and transactions run in opposite directions
 
