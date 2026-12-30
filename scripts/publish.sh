@@ -7,25 +7,25 @@ tag=${GITHUB_REF_NAME:?}
 sha256sum "$file" > SHA256SUMS
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
-check_asset() {
+check_assets() {
   gh release download "$tag" --pattern "$file" --dir "$tmp"
   cmp "$file" "$tmp/$file"
+  gh release download "$tag" --pattern SHA256SUMS --dir "$tmp"
+  cmp SHA256SUMS "$tmp/SHA256SUMS"
 }
 tags=$(gh release list --limit 1000 --json tagName --jq '.[].tagName')
 if grep -Fxq "$tag" <<< "$tags"; then
-  check_asset
+  check_assets
   if [[ $(gh release view "$tag" --json isDraft --jq .isDraft) != false ]]; then
     echo "Draft exists. Review it before publication." >&2
     exit 1
   fi
-  echo "Existing published HTML matches. Skipping duplicate release."
+  echo "Published HTML and SHA256SUMS both match. Skipping duplicate release."
   exit 0
 fi
 previous=$(gh release list --limit 1000 --json tagName,isLatest --jq '.[]|select(.isLatest)|.tagName')
 gh release create "$tag" "$file" SHA256SUMS --verify-tag --generate-notes --latest=false
-check_asset
-gh release download "$tag" --pattern SHA256SUMS --dir "$tmp"
-cmp SHA256SUMS "$tmp/SHA256SUMS"
+check_assets
 if [[ -n "$previous" && $(printf '%s\n' "$tag" "$previous" | sort -V | tail -1) != "$tag" ]]; then
   echo 'Older version verified. Keeping newer Latest.'
   exit 0
