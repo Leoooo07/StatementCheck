@@ -5,7 +5,7 @@ body:
     attributes:
       value: |
         This conversation is public. Please use the built-in example or invented data. Never upload bank files, invoices, credentials, screenshots of real accounts or personal details.
-        [Check existing issues](https://github.com/Leoooo07/StatementCheck/issues) before opening a new one.
+        [Check existing issues](https://github.com/hemantlabs/StatementCheck/issues) before opening a new one.
   - type: dropdown
     id: area
     attributes:

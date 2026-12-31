@@ -1,6 +1,6 @@
 # StatementCheck
 
-[**Try the live example**](https://leoooo07.github.io/StatementCheck/StatementCheck.html) · [Test results](https://github.com/Leoooo07/StatementCheck/actions/workflows/check.yml)
+[**Try the live example**](https://hemantlabs.github.io/StatementCheck/StatementCheck.html) · [Test results](https://github.com/hemantlabs/StatementCheck/actions/workflows/check.yml)
 
 Set the closing balance to 12256. The statement closes correctly, but record 4 is ₹25 short.
 
@@ -8,13 +8,13 @@ Set the closing balance to 12256. The statement closes correctly, but record 4 i
 
 **Where does the running balance stop adding up?** Check an INR bank statement against its opening balance and an optional closing balance from the bank. Each result shows the expected balance, the recorded amount and the gap for one transaction.
 
-[**Download StatementCheck.html**](https://github.com/Leoooo07/StatementCheck/releases/latest/download/StatementCheck.html) · [Release notes](https://github.com/Leoooo07/StatementCheck/releases/latest) · [Source ZIP](https://github.com/Leoooo07/StatementCheck/archive/refs/heads/main.zip) · [Give feedback](https://github.com/Leoooo07/StatementCheck/issues/new?template=feedback.yml)
+[**Download StatementCheck.html**](https://github.com/hemantlabs/StatementCheck/releases/latest/download/StatementCheck.html) · [Release notes](https://github.com/hemantlabs/StatementCheck/releases/latest) · [Source ZIP](https://github.com/hemantlabs/StatementCheck/archive/refs/heads/main.zip) · [Give feedback](https://github.com/hemantlabs/StatementCheck/issues/new?template=feedback.yml)
 
 Open the downloaded HTML file in a desktop browser. It starts with fictional records and runs offline. The source ZIP includes the tests.
 
 ## Find the first break
 
-[Open Balance replay](https://leoooo07.github.io/StatementCheck/StatementCheck.html#replay). Step from record 4 to 5. The next movement adds up locally, yet the ₹25 shortfall remains. Replaying from the opening balance gives ₹12,281 at the end, against ₹12,256 recorded.
+[Open Balance replay](https://hemantlabs.github.io/StatementCheck/StatementCheck.html#replay). Step from record 4 to 5. The next movement adds up locally, yet the ₹25 shortfall remains. Replaying from the opening balance gives ₹12,281 at the end, against ₹12,256 recorded.
 
 The slider follows the full statement in analysis order, independent of search and filters. The cumulative gap is recorded minus rebuilt. A later offset can bring it to zero without resolving the underlying errors. No transactions are edited. Use the live page or main branch for this feature.
 
@@ -25,7 +25,7 @@ The slider follows the full statement in analysis order, independent of search a
 3. Select **Repeated reference**. Both postage entries use TX204. A shared reference is a review signal, and the two entries may be legitimate. Choose **Export view** to save the filtered rows.
 4. Enter `12256` in **Closing INR (optional)** and choose **Update current report**. The closing amount matches, while the ₹25 row gap remains. Change the target to `12256.01` to see a one-paisa shortfall.
 
-Checking a missing refund? Review the flagged rows, choose **Export view** and [import the credits into RefundTally](https://github.com/Leoooo07/RefundTally#bring-bank-credits-from-statementcheck). Confirm the reference before linking a credit. [Explore all six tools](https://leoooo07.github.io/Leoooo07/) · [GitHub profile](https://github.com/Leoooo07).
+Checking a missing refund? Review the flagged rows, choose **Export view** and [import the credits into RefundTally](https://github.com/hemantlabs/RefundTally#bring-bank-credits-from-statementcheck). Confirm the reference before linking a credit. [Explore all six tools](https://hemantlabs.github.io/hemantlabs/) · [GitHub profile](https://github.com/hemantlabs).
 
 ## Use your own data
 
@@ -87,8 +87,8 @@ The closing check uses the last recorded balance in the full report after applyi
 
 ## Contribute
 
-See how a report about [date formats in transaction search](https://github.com/Leoooo07/StatementCheck/issues/1) led to a [merged fix by @Devesh-Yadav10](https://github.com/Leoooo07/StatementCheck/pull/2). Before starting a change, check [open pull requests](https://github.com/Leoooo07/StatementCheck/pulls) and read the [contribution guide](./CONTRIBUTING.md).
+See how a report about [date formats in transaction search](https://github.com/hemantlabs/StatementCheck/issues/1) led to a [merged fix by @Devesh-Yadav10](https://github.com/hemantlabs/StatementCheck/pull/2). Before starting a change, check [open pull requests](https://github.com/hemantlabs/StatementCheck/pulls) and read the [contribution guide](./CONTRIBUTING.md).
 
 Run `node --test test.cjs` using Node.js 24 or newer. The tests use the embedded engine and a minimal DOM to exercise the page controls.
 
-Built with AI assistance. CSV and INR helpers are adapted from [PaisePair](https://github.com/Leoooo07/PaisePair). [MIT license](./LICENSE)
+Built with AI assistance. CSV and INR helpers are adapted from [PaisePair](https://github.com/hemantlabs/PaisePair). [MIT license](./LICENSE)
