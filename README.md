@@ -12,6 +12,12 @@ Set the closing balance to 12256. The statement closes correctly, but record 4 i
 
 Open the downloaded HTML file in a desktop browser. It starts with fictional records and runs offline. The source ZIP includes the tests.
 
+## Find the first break
+
+[Open Balance replay](https://leoooo07.github.io/StatementCheck/StatementCheck.html#replay). Step from record 4 to 5. The next movement adds up locally, yet the ₹25 shortfall remains. Replaying from the opening balance gives ₹12,281 at the end, against ₹12,256 recorded.
+
+The slider follows the full statement in analysis order, independent of search and filters. The cumulative gap is recorded minus rebuilt. A later offset can bring it to zero without resolving the underlying errors. No transactions are edited. Use the live page or main branch for this feature.
+
 ## Try the example
 
 1. The example starts at ₹10,000. Seven transactions end with a recorded balance of ₹12,256.

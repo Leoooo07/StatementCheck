@@ -35,6 +35,11 @@ th{font-size:12px;color:var(--muted);background:#f6f8fa;white-space:nowrap}td:fi
 details{margin-top:12px}summary{font-weight:600;color:var(--accent);cursor:pointer;font-size:13px}details p{margin-top:8px;max-width:850px}code{overflow-wrap:anywhere}
 @media(max-width:780px){#bands{grid-template-columns:1fr}#summary{gap:8px}.block,.card{padding:13px}.scroll{margin-inline:-13px}}
 @media(max-width:550px){#summary{grid-template-columns:repeat(2,minmax(0,1fr))}.card:first-child{grid-column:1/-1}.card:first-child strong{font-size:24px}main{padding-top:16px}button,input,select{font-size:13px}.band{padding-inline:4px;grid-template-columns:76px 1fr minmax(95px,auto)}#search{width:100%}.actions.load label:first-child{width:100%}header span{font-size:11px}}
+#replay{background:var(--pale);padding:18px;border-radius:14px;margin:14px 0}
+#replay h2{margin:0}#scrub{width:100%;accent-color:var(--accent);padding:0}
+#snapshot{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:10px;margin:12px 0}
+#snapshot div{background:white;padding:12px;border-radius:10px;overflow-wrap:anywhere}
+#snapshot b{display:block;font-size:20px}#replay button{margin:3px}
 </style>
 </head>
 <body>
@@ -64,6 +69,13 @@ details{margin-top:12px}summary{font-weight:600;color:var(--accent);cursor:point
 <select id="filter" aria-label="Show results"><option value="all">All records</option><option value="issues">All flagged</option><option>Balance gap</option><option>Repeated reference</option><option>Date order</option></select>
 <input type="search" id="search" aria-label="Find records" placeholder="Description, reference or date"></div>
 <div class="actions"><span id="scope"></span><button id="export">Export view ↓</button></div></div>
+<section id="replay">
+<div class="row"><h2>Balance replay</h2><button id="jump">First break</button></div>
+<p id="peak"></p>
+<label>Step through the full statement<input type="range" id="scrub" min="0" step="1"></label>
+<div class="row"><button id="backStep">← Previous</button><b id="position"></b><button id="nextStep">Next →</button></div>
+<div id="snapshot" aria-live="polite"></div><small id="clue"></small>
+</section>
 <div class="scroll" tabindex="0" role="region" aria-label="Report rows"><table><thead><tr id="head"></tr></thead><tbody id="body"></tbody></table></div>
 <div class="row"><span id="count" role="status"></span><div class="actions"><button id="prev">Previous</button><button id="next">Next</button></div></div>
 </section>
@@ -246,7 +258,18 @@ const report = (() => {
       ...rows.map(r=>[r.line,r.date,r.description,r.ref,r.debit/100,r.credit/100,r.balance/100,
         r.expected/100,r.gap/100,r.flags.join(' | ')||'OK'])]);
   }
-  return {analyse,summary,select,exportRows,sample};
+  // Rebuild without resetting to reported balances at each step.
+  function replay(rows) {
+    let drift=0, first=-1, peak=0;
+    const frames=rows.map((r,i)=>{
+      drift+=r.gap;
+      if (drift && first<0) first=i;
+      if (Math.abs(drift)>Math.abs(peak)) peak=drift;
+      return {line:r.line,date:r.date,balance:r.balance,rebuilt:r.balance-drift,drift,gap:r.gap};
+    });
+    return {frames,first,peak};
+  }
+  return {replay,analyse,summary,select,exportRows,sample};
 })();
 </script>
 <script>
@@ -390,7 +413,39 @@ function commitSettings(settings) {
 }
 function calculate(text, settings) {return report.analyse(text,settings.opening,settings.order,settings.withinDay);}
 function makeExport(records) {return report.exportRows(records);}
+function replayPanel(all) {
+  const {frames,first,peak}=report.replay(all);
+  const slider=byId('scrub'), end=frames.length-1;
+  slider.max=String(end);
+  note('peak','Opening balance plus listed movements, across all pages and filters. Largest absolute difference '+money(Math.abs(peak))+'.');
+  function seek(index) {
+    const i=Math.max(0,Math.min(end,index)), f=frames[i];
+    slider.value=String(i);
+    note('position','Record '+f.line+' · '+f.date);
+    slider.setAttribute('aria-valuetext','Record '+f.line+' of the statement, '+f.date);
+    byId('backStep').disabled=i===0;
+    byId('nextStep').disabled=i===end;
+    const output=byId('snapshot');
+    output.replaceChildren();
+    for (const [label,v] of [['Recorded',f.balance],['Rebuilt',f.rebuilt],['Cumulative gap',f.drift],['This row only',f.gap]]) {
+      const box=el('div','');
+      box.append(el('small','',label),el('b','',money(v)));
+      output.append(box);
+    }
+    note('clue',f.gap&&!f.drift?'This movement offsets earlier discrepancies. Check both records.':
+      f.gap?'A new difference starts here. Check the amount and prior balance.':
+      f.drift?'This row adds up locally. An earlier difference still carries through.':
+      first>=0&&i>first?'Balances agree again. Earlier gaps still need review.':'The balances agree through this record.');
+  }
+  slider.oninput=()=>seek(Number(slider.value));
+  byId('backStep').onclick=()=>seek(Number(slider.value)-1);
+  byId('nextStep').onclick=()=>seek(Number(slider.value)+1);
+  byId('jump').disabled=first<0;
+  byId('jump').onclick=()=>seek(first);
+  seek(first<0?end:first);
+}
 function renderSummary(all, info) {
+  replayPanel(all);
   const override = lastSettings.withinDay === 'file' ? '' : ' · '+lastSettings.withinDay+' first within each day';
   note('caption',all.length+' transactions · opening '+lastSettings.opening+' · '+lastSettings.order+' first in file'+override);
   card('Closing balance',money(info.closing),'Last recorded balance');

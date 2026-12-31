@@ -348,3 +348,26 @@ test('reset cancels a pending replacement and restores example export',async()=>
   assert.equal(ids.export.disabled,false);
   assert.equal(ids.apply.disabled,false);
 });
+
+test('replay preserves a break when the following movement reconciles locally',()=>{
+  const r=lib.replay(analyse(sample,'10000'));
+  assert.equal(r.first,2);
+  assert.equal(r.frames[3].gap,0);
+  assert.equal(r.frames[3].drift,-2500);
+  assert.equal(r.frames.at(-1).rebuilt,1228100);
+});
+test('offsetting discrepancies remain visible even with a clean closing balance',()=>{
+  const rows=analyse(header+'2026-06-01,One,,10,109,A\n2026-06-02,Two,,10,120,B','100');
+  const r=lib.replay(rows);
+  assert.equal(r.peak,-100);
+  assert.equal(r.frames[1].drift,0);
+  assert.equal(r.frames[1].gap,100);
+});
+test('replay opens at first break, steps forward and jumps back',()=>{
+  const {ids}=page();
+  assert.equal(ids.scrub.value,'2');
+  ids.nextStep.click();
+  assert.match(ids.clue.textContent,/carries through/);
+  ids.jump.click();
+  assert.equal(ids.scrub.value,'2');
+});
