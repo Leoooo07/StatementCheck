@@ -16,7 +16,7 @@ Open the downloaded HTML file in a desktop browser. It starts with fictional rec
 
 [Open Balance replay](https://hemantlabs.github.io/StatementCheck/StatementCheck.html#replay). Step from record 4 to 5. The next movement adds up locally, yet the ₹25 shortfall remains. Replaying from the opening balance gives ₹12,281 at the end, against ₹12,256 recorded.
 
-The slider follows the full statement in analysis order, independent of search and filters. The cumulative gap is recorded minus rebuilt. A later offset can bring it to zero without resolving the underlying errors. No transactions are edited. Use the live page or main branch for this feature.
+The slider follows the full statement in analysis order, independent of search and filters. The cumulative gap is recorded minus rebuilt. A later offset can bring it to zero without resolving the underlying errors. No transactions are edited.
 
 ## Try the example
 
