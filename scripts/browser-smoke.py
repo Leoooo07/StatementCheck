@@ -27,6 +27,13 @@ CASE = r"""
     await get('load').onclick();
     set('search','Kite');
     check(get('body').querySelectorAll('tr').length===1 && get('export').disabled);
+    choose('Kite Studio\nTran Date,Narration,Withdrawal Amt.,Deposit Amt.,Closing Balance\n01/06/26,Deposit,,50.00,50.00\n02/06/26,Fee,0.25,,49.75\n,Total,0.25,50.00,');
+    await get('load').onclick();
+    check(!get('columns').hidden && get('mapping').textContent.includes('Withdrawal Amt.'));
+    check(get('left').querySelectorAll('li').length===2 && get('picks').querySelectorAll('select').length===9);
+    get('change').open = true;
+    check(get('signal').textContent.includes('Each row reconciles'));
+    check(document.documentElement.scrollWidth <= innerWidth + 1);
     get('reset').click();
     check(!get('export').disabled && get('body').querySelectorAll('tr').length===7);
 """

@@ -6,7 +6,7 @@ Set the closing balance to 12256. The statement closes correctly, but record 4 i
 
 ![Sample view of StatementCheck](./preview.jpg)
 
-**Where does the running balance stop adding up?** Check an INR bank statement against its opening balance and an optional closing balance from the bank. Each result shows the expected balance, the recorded amount and the gap for one transaction.
+**Where does the running balance stop adding up?** Check an INR bank statement against its opening balance and an optional closing balance from the bank. Common bank export layouts are read without renaming columns. Each result shows the expected balance, the recorded amount and the gap for one transaction.
 
 [**Download StatementCheck.html**](https://github.com/hemantlabs/StatementCheck/releases/latest/download/StatementCheck.html) · [Release notes](https://github.com/hemantlabs/StatementCheck/releases/latest) · [Source ZIP](https://github.com/hemantlabs/StatementCheck/archive/refs/heads/main.zip) · [Give feedback](https://github.com/hemantlabs/StatementCheck/issues/new?template=feedback.yml)
 
@@ -29,7 +29,29 @@ Checking a missing refund? Review the flagged rows, choose **Export view** and [
 
 ## Use your own data
 
-Use **Example CSV** to download a template. Save your input as UTF-8 CSV with one header row. StatementCheck detects commas or semicolons from that header. Use the same separator throughout and quote fields that contain it. Use a decimal point for paise.
+Choose the CSV your bank gives you. StatementCheck finds the header and shows which column it read for each field before you load anything.
+
+```csv
+Kite Studio LLP
+Txn Date,Narration,Chq./Ref.No.,Withdrawal Amt.,Deposit Amt.,Closing Balance
+01/06/26,Opening deposit,TX201,,"5,000.00","15,000.00"
+02/06/26,Studio rent,TX202,"3,500.00",,"11,500.00"
+,Total,,"3,500.00","5,000.00",
+```
+
+Here it reads records 3 and 4 and lists records 1 and 5 as left out. Enter `10000` as the opening balance. Both entries reconcile.
+
+| In the file | How it is read |
+| --- | --- |
+| Separate debit and credit columns, under names such as Withdrawal Amt., Deposit, Paid out or DR | One side per entry |
+| One amount column | A Dr/Cr column, `500.00 Dr`, or a minus sign for debits |
+| Account details, repeated headers, carried balances, totals and notes | Left out and listed, so you can check them |
+| An opening balance line at the start of the period | Filled in for you to confirm |
+| Column names it does not know | Open **Change columns or see left-out records** and choose each one |
+
+An entry that could be a transaction is never left out quietly. A bad date or amount stops the load and names the record. These layouts were tested with fictional files, and a bank can change its format at any time, so compare the column list with your statement. This reads a statement from the bank. In your own ledger of a bank account, debit and credit are the other way round.
+
+You can also fill in the plain layout. **Example CSV** downloads it. Save it as UTF-8 and use commas, semicolons or tabs throughout.
 
 ```csv
 date,description,debit,credit,balance,reference
@@ -37,10 +59,10 @@ date,description,debit,credit,balance,reference
 2026-06-02,Studio rent,3500,,11500,TX202
 ```
 
-Choose the file first. Enter the balance immediately before its earliest transaction, optionally enter the closing balance from the bank for that same period, choose the order of the rows and click **Load CSV**. By default, **Newest first** reverses every row, including entries with the same date. If the order inside each day differs, [set it separately](#when-dates-and-transactions-run-in-opposite-directions). Use **Update current report** to change these settings for the data on screen.
+Choose the file first. Enter the balance immediately before its earliest transaction, optionally enter the closing balance from the bank for that same period, check the order of the rows and click **Load CSV**. The order is set from the first and last dates when they differ. By default, **Newest first** reverses every row, including entries with the same date. If the order inside each day differs, [set it separately](#when-dates-and-transactions-run-in-opposite-directions). Use **Update current report** to change these settings for the data on screen.
 
 - Use exactly one positive debit or credit per transaction. Leave the other blank or zero. Use a leading minus sign for an overdraft.
-- The optional reference column helps spot repeated identifiers. Empty references are ignored. Record numbers count the header as record 1 and skip entirely blank records.
+- The optional reference column helps spot repeated identifiers. Empty references and placeholders such as `0000` are ignored. Record numbers count every record in the file, including the header, and skip entirely blank ones.
 - Expected balance equals the previous recorded balance plus credit minus debit. The gap equals recorded minus expected. Calculations restart from each recorded balance to isolate discrepancies. Two opposing gaps can cancel in the net total, so check the gap count too.
 - Review date reversals in the source. The tool never sorts transactions by date or changes a bank record.
 
@@ -80,7 +102,7 @@ The closing check uses the last recorded balance in the full report after applyi
 
 ## File limits and privacy
 
-- Use YYYY-MM-DD or DD/MM/YYYY and enter INR amounts with at most two decimals. Quote amounts containing commas. Money is calculated in integer paise.
+- Dates are read day first: 01/06/2026, 1-6-26, 1 Jun 2026 or 2026-06-01. Use INR amounts with at most two decimals. Quote amounts containing commas. Money is calculated in integer paise.
 - Each file supports up to 5 MB, 20,000 records and 100 columns. Individual amounts can be up to ₹100 crore in magnitude.
 - Headline totals describe the full file. **Export view** includes every page of the filtered view. Import IDs as text in your spreadsheet to keep leading zeros.
 - Clear the report or close the tab when finished. Your local input and downloaded files remain on disk. Keep private files outside the repository.

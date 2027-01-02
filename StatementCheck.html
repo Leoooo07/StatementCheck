@@ -41,6 +41,9 @@ details{margin-top:12px}summary{font-weight:600;color:var(--accent);cursor:point
 #snapshot div{background:white;padding:12px;border-radius:10px;overflow-wrap:anywhere}
 #snapshot b{display:block;font-size:20px}#replay button{margin:3px}
 @media(max-width:550px){#position{flex:0 0 100%;order:-1}}
+#columns{margin-top:14px;background:var(--pale);border-radius:10px;padding:12px 14px}#columns[hidden]{display:none}#columns p{color:var(--ink)}
+#picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:10px;margin-top:10px}#picks select{width:100%}
+#left li{overflow-wrap:anywhere}#left{margin:8px 0 0;padding-left:20px;font-size:13px}#left:empty{display:none}
 </style>
 </head>
 <body>
@@ -54,9 +57,11 @@ details{margin-top:12px}summary{font-weight:600;color:var(--accent);cursor:point
 <label>File order<select id="order"><option value="oldest">Oldest first</option><option value="newest">Newest first</option></select></label>
 <label>Within each day<select id="withinDay"><option value="file">Same as file order</option><option value="oldest">Oldest first</option><option value="newest">Newest first</option></select></label>
 <button id="load" class="primary">Load CSV</button><button id="apply">Update current report</button></div>
+<div id="columns" role="group" aria-label="Columns in your file" hidden><p id="mapping" role="status"></p>
+<details id="change"><summary>Change columns or see left-out records</summary><div id="picks"></div><ul id="left"></ul></details></div>
 <p role="alert" id="error"></p>
 <details><summary>File format and calculation</summary>
-<p>Use UTF-8 CSV with the header <code>date,description,debit,credit,balance,reference</code>. You can also separate columns with semicolons. Quote fields containing the separator. Reference is optional. Each record needs exactly one positive debit or credit. Use YYYY-MM-DD or DD/MM/YYYY and a decimal point for paise. Limit each file to 20,000 records and 5 MB.</p>
+<p>Choose a UTF-8 CSV from your bank. Common column names such as Narration, Withdrawal Amt., Deposit Amt. and Closing Balance are recognised, as is one amount column with Dr/Cr or a minus sign for debits. The tool shows which column it read for each field and which records it left out, and you can change the columns. The plain layout is <code>date,description,debit,credit,balance,reference</code>. Separate columns with commas, semicolons or tabs, and quote fields containing the separator. Dates are read day first. Use a decimal point for paise. Limit each file to 20,000 records and 5 MB.</p>
 <p>Choose the file first and enter the balance immediately before the earliest transaction. By default, Newest first reverses every row. If dates run newest to oldest but each day starts with its earliest transaction, set Within each day to Oldest first. Only adjacent entries with the same date are grouped. Check the original posting order before changing this setting. A gap is the recorded balance minus the previous recorded balance adjusted for this transaction. Negative balances can start with a minus sign. Repeated references deserve a check and can be legitimate.</p>
 <p>For an independent check, enter the bank’s closing balance for the same period. The tool compares it with the last recorded balance after applying the file order. A difference can indicate a missing transaction or a different date range. A match cannot prove the file is complete.</p>
 <p>Load CSV replaces the current report. Update current report applies settings to the data already shown. Totals include all records. Export view includes all filtered pages. Data stays in this tab until cleared or closed. Saved files remain on your device.</p></details></section>
@@ -90,15 +95,15 @@ const report = (() => {
   function fail(message) { throw new Error(message); }
 
   // Read quoted UTF-8 CSV, including escaped quotes, CRLFs and multiline fields.
-  function csv(text) {
+  function csv(text, known = '') {
     if (text.length > 5000000) fail('Use a CSV under 5 MB.');
     text = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
     const rows = [];
-    let cell = '', row = [], quoted = false, closed = false, separator = '';
+    let cell = '', row = [], quoted = false, closed = false, separator = known;
     for (let i = 0; i <= text.length; i++) {
       const c = i === text.length ? '\n' : text[i];
       // Only the first nonempty record chooses the separator. Ignore quoted text.
-      if (!rows.length && !quoted && (c === ',' || c === ';')) {
+      if (!known && !rows.length && !quoted && (c === ',' || c === ';')) {
         if (separator && c !== separator) fail('Use one column separator in the header. Quote names containing commas or semicolons.');
         separator = c;
       }
@@ -112,7 +117,7 @@ const report = (() => {
         cell = ''; closed = false;
         if (c === '\n') {
           if (row.some(Boolean)) rows.push(row);
-          else if (!rows.length) separator = '';
+          else if (!rows.length) separator = known;
           if (rows.length > 20001) fail('Limit each table to 20,000 entries.');
           row = [];
         }
@@ -126,18 +131,24 @@ const report = (() => {
   }
 
   function paise(value) {
-    const s = value.replace(/^(?:₹|INR)\s*/i, '');
+    const s = value.replace(/^(?:₹|INR|Rs\.?)\s*/i, '');
     if (!/^(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3})(?:\.\d{1,2})?$/.test(s)) return null;
     const parts = s.replaceAll(',', '').split('.');
     const n = Number(parts[0]) * 100 + Number((parts[1] || '').padEnd(2, '0'));
     return Number.isSafeInteger(n) && n >= 0 && n <= 100000000000 ? n : null;
   }
 
+  // Day comes before month. Accepts 01/06/2026, 1-6-26, 1 Jun 2026 and ISO dates, with an optional time.
+  const MONTHS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
   function day(value) {
-    const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-    const local = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value);
-    if (!iso && !local) return null;
-    const [y,m,d] = (iso ? iso.slice(1) : local.slice(1).reverse()).map(Number);
+    const s = value.length > 40 ? '' : value.replace(/[T ,]+\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?: ?[ap]m)?$/i,'');
+    const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+    const local = /^(\d{1,2})([-/.])(\d{1,2})\2(\d{4}|\d{2})$/.exec(s);
+    const named = /^(\d{1,2})[-/ ]([a-z]{3})[a-z]*[-/ ,]+(\d{4}|\d{2})$/i.exec(s);
+    if (!iso && !local && !named) return null;
+    let [y,m,d] = iso ? iso.slice(1).map(Number) : local ? [+local[4],+local[3],+local[1]] :
+      [+named[3],MONTHS.indexOf(named[2].toLowerCase())+1,+named[1]];
+    if (!iso && y < 100) y += 2000;
     const t = new Date(Date.UTC(y,m-1,d));
     return y >= 1900 && t.getUTCFullYear() === y && t.getUTCMonth() === m-1 &&
       t.getUTCDate() === d ? t.getTime()/86400000 : null;
@@ -149,24 +160,143 @@ const report = (() => {
     return '"' + s.replaceAll('"','""') + '"';
   }
 
-  function table(text, required) {
-    const rows = csv(text);
-    if (rows.length < 2) fail('Include a header and at least one record.');
-    const keys = rows.shift().map(normal);
-    if (new Set(keys).size !== keys.length || keys.includes('')) fail('Column names must be unique and non-empty.');
-    const missing = required.filter(k => !keys.includes(k));
-    if (missing.length) fail('Missing columns — ' + missing.join(', '));
-    return rows.map((row, i) => {
-      const at = 'Record ' + (i + 2) + ' • ';
-      if (row.length !== keys.length) fail(at + 'Check your column count. Quote fields containing the column separator.');
-      const get = key => row[keys.indexOf(key)] || '';
-      const field = (key, optional = false) => {
-        const x = get(key);
-        if ((!optional && !x) || x.length > 200 || x.includes('\0')) fail(at + 'Check ' + key + ' (maximum 200 characters).');
-        return x;
-      };
-      return {get,field,at,line:i+2};
+  // Column names seen in statement exports, in order of preference.
+  const FIELDS = {
+    date:['date','transaction date','txn date','tran date','trans date','posting date','post date','value date','value dt','value dat'],
+    description:['description','narration','particulars','transaction remarks','transaction details','transaction description','transaction particulars','details','remarks'],
+    debit:['debit','withdrawal','withdrawals','debit amount','debit amt','withdrawal amount','withdrawal amt','dr','dr amount','paid out','money out'],
+    credit:['credit','deposit','deposits','credit amount','credit amt','deposit amount','deposit amt','cr','cr amount','paid in','money in'],
+    amount:['amount','transaction amount','txn amount','tran amount','amt'],
+    side:[],
+    balance:['balance','closing balance','running balance','account balance','balance amount','balance amt','bal'],
+    balanceSide:[],
+    reference:['reference','reference no','reference number','ref','ref no','chq ref no','chq ref number','ref no cheque no','cheque ref no','transaction id','utr','cheque no','cheque number','chq no','chqno']
+  };
+  const SIDES = ['dr cr','cr dr','drcr','crdr','debit credit','credit debit','d c','type','transaction type','txn type','balance type'];
+  const heading = s => s.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim().replace(/ (?:in )?(?:inr|rs|rupees)$/,'');
+  const sideOf = s => /^(?:dr?|debit)\.?$/i.test(s) ? 'dr' : /^(?:cr?|credit)\.?$/i.test(s) ? 'cr' : '';
+  const CARRIED = /^(?:(?:opening|closing) bal(?:ance)?|(?:balance )?(?:brought|carried) forward|(?:balance )?[bc]\s*\/?\s*f)\b/i;
+
+  // A cell holds paise and sometimes its own side: 500.00 Cr, -500, 500- or (500).
+  function amountOf(text) {
+    if (!text || /^[-–—]{1,3}$/.test(text)) return {n:0,side:'',blank:true};
+    if (text.length > 60) return null;
+    const m = /^(.*\d\)?)\s*(dr|cr)\.?$/i.exec(text);
+    let s = m ? m[1] : text, minus = false;
+    const wrapped = /^\((.*)\)$|^(.*\d)\s*-$|^-\s*(.*)$/.exec(s);
+    if (wrapped) { minus = true; s = wrapped[1] ?? wrapped[2] ?? wrapped[3]; }
+    const n = paise(s);
+    return n === null ? null : {n:minus ? -n || 0 : n,side:m ? m[2].toLowerCase() : ''};
+  }
+  function balanceOf(text, side) {
+    const v = amountOf(text);
+    if (!v || v.blank) return null;
+    return (v.side || sideOf(side)) === 'dr' && v.n > 0 ? -v.n : v.n;
+  }
+
+  function guess(head, below) {
+    const names = head.map(heading), columns = {};
+    for (const [field,options] of Object.entries(FIELDS)) {
+      // Two columns with the same name are left for the person to choose.
+      const name = options.find(x => names.includes(x));
+      columns[field] = name && names.indexOf(name) === names.lastIndexOf(name) ? names.indexOf(name) : -1;
+    }
+    const split = columns.debit >= 0 && columns.credit >= 0;
+    if (split) columns.amount = -1;
+    else if (columns.amount >= 0) columns.debit = columns.credit = -1;
+    const sides = names.map((_,i)=>i).filter(i => {
+      if (!SIDES.includes(names[i])) return false;
+      const values = below.map(r=>r[i]).filter(Boolean);
+      return values.filter(sideOf).length*2 > values.length;
     });
+    if (!split && columns.amount >= 0 && sides.length) columns.side = sides.shift();
+    columns.balanceSide = sides.find(i=>i>columns.balance) ?? -1;
+    return columns;
+  }
+  const readable = c => c.date >= 0 && c.balance >= 0 && (c.amount >= 0 || (c.debit >= 0 && c.credit >= 0));
+
+  // Find the header. Banks often print the account holder and period above it.
+  function locate(text) {
+    let first, problem, widest;
+    for (const separator of ['',',',';','\t']) {
+      let rows;
+      try { rows = csv(text,separator); } catch (error) { problem ??= error; continue; }
+      first ??= {rows,separator};
+      for (let at=0; at<Math.min(40,rows.length-1); at++) {
+        const columns = guess(rows[at],rows.slice(at+1,at+201));
+        if (readable(columns)) return {rows,separator,at,columns};
+      }
+      const sizes = new Map();
+      for (const r of rows) sizes.set(r.length,(sizes.get(r.length)||0)+1);
+      const size = [...sizes].sort((a,b)=>b[1]-a[1]||b[0]-a[0])[0]?.[0] || 0;
+      if (!widest || size > widest.size) widest = {rows,separator,size};
+    }
+    if (problem && (!first || first.separator || widest.size < 4)) throw problem;
+    if (first.rows.length < 2) fail('Include a header and at least one record.');
+    // Nothing recognised. Offer the first full-width record as the header.
+    const {rows,separator,size} = widest, at = Math.max(0,rows.findIndex(r=>r.length===size));
+    return {rows,separator,at,columns:guess(rows[at],rows.slice(at+1,at+201))};
+  }
+
+  // Separate transactions from what a bank prints around them. Everything left out is reported.
+  function read(text, layout) {
+    const plan = layout ? {...layout,rows:csv(text,layout.separator)} : locate(text);
+    const {rows,at,separator} = plan, columns = {...plan.columns}, head = rows[at].slice();
+    while (head.length > 1 && !head.at(-1) && !Object.values(columns).includes(head.length-1)) head.pop();
+    const width = head.length, left = [], cell = (r,key) => r[columns[key]] || '';
+    const leave = (r,i) => left.push({line:i+1,text:r.filter(Boolean).join(' · ').slice(0,90)});
+    for (let i=0; i<at; i++) leave(rows[i],i);
+    const amounts = r => ['debit','credit','amount'].map(k => columns[k] < 0 ? null : amountOf(cell(r,k)));
+    const moves = r => amounts(r).filter(v => v && v.n).length;
+    const broken = r => amounts(r).some((v,i) => columns[['debit','credit','amount'][i]] >= 0 && !v);
+    let end = rows.length;
+    const dated = rows.findLastIndex((r,i) => i > at && day(cell(r,'date')) !== null);
+    // Below the last dated record, keep anything that could still be a transaction so it gets checked.
+    if (dated > at) while (end > dated+1) {
+      const r = rows[end-1], label = r.find(Boolean) || '';
+      const almost = /^\d{1,4}[-/. ][a-z\d]{1,9}[-/. ]\d{2,4}\b/i.test(cell(r,'date'));
+      const movement = r.length === width && moves(r) === 1 && balanceOf(cell(r,'balance')) !== null;
+      if (almost || (movement && !/^(?:grand |sub ?)?totals?\b/i.test(label))) break;
+      end--;
+    }
+    const body = [], printed = [];
+    for (let i=at+1; i<rows.length; i++) {
+      const r = rows[i].slice();
+      while (r.length > width && !r.at(-1)) r.pop();
+      const rule = r.every(x => !x || /^[*=_-]{3,}$/.test(x));
+      const again = r.length === width && r.every((x,j) => x === head[j]);
+      const label = [cell(r,'description'),cell(r,'date')].find(x => CARRIED.test(x));
+      const carried = label && r.length === width && !moves(r) && !broken(r);
+      if (carried && /^(?:opening|(?:balance )?(?:brought|b))/i.test(label)) {
+        const value = balanceOf(cell(r,'balance'),cell(r,'balanceSide'));
+        if (value !== null) printed.push({line:i+1,value,before:body.length});
+      }
+      if (i >= end || rule || again || carried) leave(rows[i],i);
+      else body.push({line:i+1,cells:r});
+    }
+    // A Dr/Cr column after the balance can describe the balance or the movement. Keep the reading that adds up better.
+    if (!layout && columns.balanceSide >= 0) {
+      const gaps = useSide => {
+        const chain = body.map(({cells:r}) => {
+          const [d,c,a] = amounts(r);
+          const n = a ? (a.side || sideOf(cell(r,'side'))) === 'dr' ? -Math.abs(a.n) : a.n : (c?.n||0)-(d?.n||0);
+          return {n,balance:balanceOf(cell(r,'balance'),useSide ? cell(r,'balanceSide') : '')};
+        });
+        const count = list => list.filter((x,i) => i && list[i-1].balance + x.n !== x.balance).length;
+        return Math.min(count(chain),count(chain.reverse()));
+      };
+      if (gaps(true) > gaps(false)) columns.balanceSide = -1;
+    }
+    const days = body.map(r => day(cell(r.cells,'date'))).filter(x => x !== null);
+    const newest = days.length > 1 && days[0] !== days.at(-1) ? days[0] > days.at(-1) : null;
+    // Only an opening line at the earliest end of the file is the opening balance for the whole period.
+    const opening = printed.find(x => x.before === (newest ? body.length : 0)) || null;
+    return {head,body,left,newest,opening,layout:{separator,at,columns}};
+  }
+  function inspect(text, layout) {
+    const {head,left,newest,opening,layout:found} = read(text,layout), c = found.columns;
+    const own = ['date','description','debit','credit','balance'].every(k => c[k] >= 0 && normal(head[c[k]]) === k);
+    return {head,left,newest,opening,layout:found,own:own && !left.length && c.balanceSide < 0};
   }
 
   // Generated numeric fields stay numeric. Escape user text before spreadsheet export.
@@ -193,21 +323,61 @@ const report = (() => {
     if (amount === null) fail(label + ' requires a valid balance in INR.');
     return negative ? -amount : amount;
   }
-  function analyse(text, opening, order = 'oldest', withinDay = 'file') {
+  // Some exports fill an empty reference with zeros, and a spreadsheet can round a long one. Neither identifies a payment.
+  const emptyRef = s => /^(?:[0\s/.-]+|n\/?a|nil|none|\d(?:\.\d+)?e\+?\d+)$/i.test(s);
+  function analyse(text, opening, order = 'oldest', withinDay = 'file', layout = null) {
     if (!['oldest','newest'].includes(order)) fail('Choose the row order.');
     if (!['file','oldest','newest'].includes(withinDay)) fail('Choose the same-day order.');
+    const {head,body,layout:{columns}} = read(text,layout);
+    const missing = ['date','description','balance'].filter(k => columns[k] < 0);
+    if (columns.amount < 0 && columns.debit < 0 && columns.credit < 0) missing.push('debit and credit, or amount');
+    if (missing.length) fail('Choose a column for: '+missing.join(', ')+'.');
+    if (columns.amount >= 0 && (columns.debit >= 0 || columns.credit >= 0)) fail('Use debit and credit columns or one amount column, not both.');
+    const used = Object.values(columns).filter(i => i >= 0);
+    if (new Set(used).size !== used.length) fail('Use each column of the file for one purpose only.');
+    if (!body.length) fail('Include a header and at least one record.');
     let previous = signed(opening.trim(),'Opening balance');
     let lastDay = null;
     const frequency = new Map();
-    const rows = table(text,['date','description','debit','credit','balance']).map(({get,field,at,line})=>{
-      const date = get('date'), time = day(date), description = field('description');
-      if (time === null) fail(at + 'Use a valid transaction date.');
-      const ref = field('reference',true), key = normal(ref);
+    const get = (r,key) => r[columns[key]] || '';
+    // With one amount column, a minus sign can repeat what Dr already says.
+    const single = columns.amount >= 0;
+    const sideIn = r => amountOf(get(r,'amount'))?.side || sideOf(get(r,'side'));
+    const debits = single ? body.filter(({cells:r}) => sideIn(r) === 'dr' && amountOf(get(r,'amount'))?.n) : [];
+    const minusDebits = debits.length > 0 && debits.every(({cells:r}) => amountOf(get(r,'amount')).n < 0);
+    const hasSides = single && (columns.side >= 0 || body.some(({cells:r}) => sideIn(r)));
+    if (single && !hasSides && !body.some(({cells:r}) => amountOf(get(r,'amount'))?.n < 0))
+      fail('The amount column does not show which entries are debits. Choose a Dr/Cr column, or set it as the credit column if every entry is a deposit.');
+    const rows = body.map(({line,cells:r})=>{
+      const at = 'Record '+line+' • ';
+      if (r.length !== head.length) fail(at+'Check your column count. Quote fields containing the column separator.');
+      const field = (key, optional = false) => {
+        const x = get(r,key);
+        if ((!optional && !x) || x.length > 200 || x.includes('\0')) fail(at+'Check '+key+' (maximum 200 characters).');
+        return x;
+      };
+      const date = get(r,'date'), time = day(date), description = field('description');
+      if (time === null) fail(at+'Use a valid transaction date.');
+      const ref = field('reference',true), key = emptyRef(ref) ? '' : normal(ref);
       if (key) frequency.set(key,(frequency.get(key)||0)+1);
-      const debit = paise(get('debit') || '0'), credit = paise(get('credit') || '0');
-      if (debit === null || credit === null || (!!debit === !!credit))
-        fail(at + 'Enter exactly one positive debit or credit. Leave the other blank or zero.');
-      const balance = signed(get('balance'),at+'Balance');
+      let debit, credit;
+      if (single) {
+        const v = amountOf(get(r,'amount'));
+        if (!v || !v.n) fail(at+'Enter a positive or negative amount.');
+        if (hasSides) {
+          const side = sideIn(r);
+          if (!side) fail(at+'Mark the amount as Dr or Cr.');
+          if (v.n < 0 && !(side === 'dr' && minusDebits)) fail(at+'The minus sign and '+(side === 'dr' ? 'Dr' : 'Cr')+' do not agree. Check this amount.');
+          [debit,credit] = side === 'dr' ? [Math.abs(v.n),0] : [0,v.n];
+        } else [debit,credit] = v.n < 0 ? [-v.n,0] : [0,v.n];
+      } else {
+        const d = amountOf(get(r,'debit')), c = amountOf(get(r,'credit'));
+        if (!d || !c || d.n < 0 || c.n < 0 || d.side === 'cr' || c.side === 'dr' || (!!d.n === !!c.n))
+          fail(at+'Enter exactly one positive debit or credit. Leave the other blank or zero.');
+        debit = d.n; credit = c.n;
+      }
+      const balance = balanceOf(get(r,'balance'),get(r,'balanceSide'));
+      if (balance === null) fail(at+'Balance requires a valid balance in INR.');
       return {line, date, time, description, ref, debit, credit, balance};
     });
     if (order === 'newest') rows.reverse();
@@ -227,7 +397,7 @@ const report = (() => {
       row.gap = row.balance - row.expected;
       row.flags = [];
       if (row.gap !== 0) row.flags.push('Balance gap');
-      if (frequency.get(normal(row.ref)) > 1) row.flags.push('Repeated reference');
+      if (!emptyRef(row.ref) && frequency.get(normal(row.ref)) > 1) row.flags.push('Repeated reference');
       if (lastDay !== null && row.time < lastDay) row.flags.push('Date order');
       // Restart from this recorded balance so a single gap does not flag every later row.
       previous = row.balance;
@@ -254,9 +424,11 @@ const report = (() => {
       && ((dateQuery !== null && r.time === dateQuery) || [r.description,r.ref,r.date].some(s=>normal(s).includes(query))));
   }
 
+  // RefundTally reads these two date styles. Anything else is exported as YYYY-MM-DD.
+  const exportDate = r => /^(?:\d{4}-\d{2}-\d{2}|\d{2}\/\d{2}\/\d{4})$/.test(r.date) ? r.date : new Date(r.time*86400000).toISOString().slice(0,10);
   function exportRows(rows) {
     return encodeCSV([['record','date','description','reference','debit','credit','balance','expected','gap','flags'],
-      ...rows.map(r=>[r.line,r.date,r.description,r.ref,r.debit/100,r.credit/100,r.balance/100,
+      ...rows.map(r=>[r.line,exportDate(r),r.description,r.ref,r.debit/100,r.credit/100,r.balance/100,
         r.expected/100,r.gap/100,r.flags.join(' | ')||'OK'])]);
   }
   // Rebuild without resetting to reported balances at each step.
@@ -270,7 +442,7 @@ const report = (() => {
     });
     return {frames,first,peak};
   }
-  return {replay,analyse,summary,select,exportRows,sample};
+  return {replay,inspect,analyse,summary,select,exportRows,sample};
 })();
 </script>
 <script>
@@ -371,9 +543,15 @@ byId('file').onchange=()=>{
   ticket++;
   byId('load').disabled=false;
   setPending(byId('file').files.length > 0);
-  if (pendingFile) prepareFile();
-  else { commitSettings(lastSettings); note('error',''); }
+  if (pendingFile) { prepareFile(); return preview(ticket); }
+  commitSettings(lastSettings); note('error','');
 };
+async function decode(file) {
+  if (file.size>5000000) throw Error('Maximum file size is 5 MB.');
+  const buffer=await file.arrayBuffer();
+  try { return new TextDecoder('utf-8',{fatal:true}).decode(buffer); }
+  catch { throw Error('Save the file as UTF-8 CSV.'); }
+}
 byId('load').onclick=async()=>{
   const id=++ticket;
   byId('load').disabled=true;
@@ -381,12 +559,10 @@ byId('load').onclick=async()=>{
     const file=byId('file').files[0];
     if (!file) throw Error('Choose a CSV file.');
     setPending(true);
-    if (file.size>5000000) throw Error('Maximum file size is 5 MB.');
-    const buffer=await file.arrayBuffer();
+    const input=await decode(file);
     if (id!==ticket) return;
-    let input;
-    try { input=new TextDecoder('utf-8',{fatal:true}).decode(buffer); }
-    catch { throw Error('Save the file as UTF-8 CSV.'); }
+    // The preview may not have finished. Without a known layout, Load CSV works it out.
+    if (!layout) try { showColumns(report.inspect(input)); } catch { /* Reported by the next line. */ }
     if (update(input,false,readSettings(),true)) byId('file').value='';
   } catch (error) {
     if (id===ticket) note('error',error.message+' The previous report is still shown.');
@@ -399,20 +575,60 @@ const prefix='statementcheck';
 function prepareFile() {
   byId('opening').value='';
   byId('closing').value='';
+  showColumns(null);
   byId('opening').focus();
   note('error','Previous report shown. Enter the opening balance and choose Load CSV to enable export.');
 }
-const defaults=()=>({opening:'10000.00',closing:'',order:'oldest',withinDay:'file'});
+// Show how a chosen file will be read before it replaces the report.
+async function preview(id) {
+  const order=byId('order').value;
+  try {
+    const found=report.inspect(await decode(byId('file').files[0]));
+    if (id!==ticket) return;
+    showColumns(found);
+    if (found.newest!==null && byId('order').value===order) byId('order').value=found.newest?'newest':'oldest';
+    if (found.opening && !byId('opening').value) {
+      byId('opening').value=(found.opening.value/100).toFixed(2);
+      note('error','Previous report shown. Opening balance read from record '+found.opening.line+' of your file. Check it, then choose Load CSV.');
+    }
+  } catch { /* Load CSV reports the problem. */ }
+}
+const fieldNames={date:'Date',description:'Description',debit:'Debit',credit:'Credit',amount:'Single amount',side:'Dr/Cr of the amount',balance:'Balance',balanceSide:'Dr/Cr of the balance',reference:'Reference'};
+let layout=null, picks={};
+function showColumns(found) {
+  layout=found && found.layout; picks={};
+  byId('columns').hidden=!found || found.own;
+  byId('picks').replaceChildren(); byId('left').replaceChildren();
+  if (!found) return;
+  const at=layout.columns;
+  const read=Object.keys(fieldNames).filter(k=>at[k]>=0).map(k=>fieldNames[k]+' from “'+found.head[at[k]]+'”');
+  note('mapping',(read.length?read.join(', ')+'.':'No column names were recognised.')+
+    (found.left.length?' '+found.left.length+(found.left.length===1?' record was':' records were')+' left out because '+(found.left.length===1?'it does':'they do')+' not look like transactions. Open the list to check.':''));
+  byId('change').open=at.date<0 || at.description<0 || at.balance<0;
+  for (const [key,name] of Object.entries(fieldNames)) {
+    const label=el('label','',name), pick=el('select');
+    for (const [i,title] of [[-1,'Not in this file'],...found.head.map((h,i)=>[i,(i+1)+'. '+(h||'No name').slice(0,40)])]) {
+      const option=el('option','',title); option.value=String(i); pick.append(option);
+    }
+    pick.value=String(at[key]); picks[key]=pick;
+    label.append(pick); byId('picks').append(label);
+  }
+  for (const r of found.left.slice(0,20)) byId('left').append(el('li','','Record '+r.line+': '+r.text));
+  if (found.left.length>20) byId('left').append(el('li','','and '+(found.left.length-20)+' more'));
+}
+const readLayout=()=>layout && {...layout,columns:Object.fromEntries(Object.entries(picks).map(([k,p])=>[k,Number(p.value)]))};
+const defaults=()=>({opening:'10000.00',closing:'',order:'oldest',withinDay:'file',layout:null});
 let lastSettings=defaults();
-const readSettings=()=>({opening:byId('opening').value,closing:byId('closing').value,order:byId('order').value,withinDay:byId('withinDay').value});
+const readSettings=()=>({opening:byId('opening').value,closing:byId('closing').value,order:byId('order').value,withinDay:byId('withinDay').value,layout:readLayout()});
 function commitSettings(settings) {
   lastSettings=settings;
   byId('opening').value=settings.opening;
   byId('closing').value=settings.closing;
   byId('order').value=settings.order;
   byId('withinDay').value=settings.withinDay;
+  showColumns(source===report.sample ? null : report.inspect(source,settings.layout));
 }
-function calculate(text, settings) {return report.analyse(text,settings.opening,settings.order,settings.withinDay);}
+function calculate(text, settings) {return report.analyse(text,settings.opening,settings.order,settings.withinDay,settings.layout);}
 function makeExport(records) {return report.exportRows(records);}
 function replayPanel(all) {
   const {frames,first,peak}=report.replay(all);
